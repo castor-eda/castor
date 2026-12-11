@@ -1,103 +1,87 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Castor | Version control that actually works with OpenAccess</title>
+  <title>Castor | Design data management for OpenAccess, built on Git</title>
   <link rel="icon" type="image/svg+xml" href="../assets/castor-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fragment+Mono:ital@0;1&family=Instrument+Serif:ital@0;1&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #07080a;
-      --bg-elev: #0e1014;
-      --ink: #f4f2ec;
-      --muted: #9aa1ad;
-      --dim: #545b67;
-      --copper: #e8632e;
-      --copper-bright: #ff8b57;
-      --emerald: #26a66e;
-      --crimson: #e05252;
-      --line: rgba(244, 242, 236, 0.11);
-      --line-copper: rgba(232, 99, 46, 0.45);
-      --sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
-      --serif: 'Instrument Serif', Georgia, serif;
-      --mono: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --bg: #fcfcfb;
+      --surface: #ffffff;
+      --surface-subtle: #f4f3ef;
+      --border: #e5e5e0;
+      --border-strong: #cfcfc8;
+      --ink: #111317;
+      --muted: #525866;
+      --accent: #b84a1b;
+      --accent-hover: #9e3d14;
+      --ok: #157347;
+      --warn: #996300;
+      --err: #b42318;
+      --term-bg: #111317;
+      --term-surface: #181b21;
+      --term-border: #2a2f3a;
+      --term-ink: #eceef2;
+      --term-muted: #9aa2b1;
+      --sans: 'IBM Plex Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0f1115;
+      --surface: #15181e;
+      --surface-subtle: #1b1f27;
+      --border: #272c36;
+      --border-strong: #373e4c;
+      --ink: #eef0f4;
+      --muted: #98a1b0;
+      --accent: #e0632f;
+      --accent-hover: #f07643;
+      --ok: #2da46e;
+      --warn: #d29922;
+      --err: #e5534b;
+      --term-bg: #0a0c0f;
+      --term-surface: #11141a;
+      --term-border: #252a34;
+      --term-ink: #eef0f4;
+      --term-muted: #8b94a5;
     }
 
     * { box-sizing: border-box; }
-    html {
-      scroll-behavior: smooth;
-      background: var(--bg);
-      color: var(--ink);
-    }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--ink);
       font-family: var(--sans);
-      overflow-x: hidden;
+      font-size: 15px;
+      line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-
-    #silicon-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    .grain {
-      position: fixed;
-      inset: 0;
-      z-index: 2;
-      pointer-events: none;
-      opacity: 0.032;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-
-    .cursor-glow {
-      position: fixed;
-      width: 520px;
-      height: 520px;
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 1;
-      transform: translate(-50%, -50%);
-      background: radial-gradient(circle, rgba(232, 99, 46, 0.11) 0%, rgba(232, 99, 46, 0) 68%);
-      transition: opacity 0.3s ease;
-    }
-
-    .content-layer {
-      position: relative;
-      z-index: 3;
-    }
+    code, pre { font-family: var(--mono); }
 
     .wrap {
-      max-width: 1280px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 0 clamp(20px, 4vw, 56px);
+      padding: 0 24px;
     }
 
+    /* Header */
     .topbar {
-      position: fixed;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky;
       top: 0;
-      left: 0;
-      right: 0;
       z-index: 20;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      background: rgba(7, 8, 10, 0.62);
-      border-bottom: 1px solid var(--line);
     }
     .topbar-inner {
-      max-width: 1280px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 14px clamp(20px, 4vw, 56px);
+      padding: 14px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -107,469 +91,314 @@
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      font-family: var(--sans);
+      font-weight: 600;
       font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
     }
-    .ver-pill {
+    .ver {
       font-family: var(--mono);
-      font-size: 10px;
-      color: var(--copper-bright);
-      border: 1px solid var(--line-copper);
-      padding: 2px 7px;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: clamp(14px, 2.2vw, 28px);
-      font-family: var(--sans);
-      font-size: 13px;
-      font-weight: 500;
+      gap: 20px;
+      font-size: 14px;
       color: var(--muted);
     }
     .nav-links a:hover { color: var(--ink); }
-    @media (max-width: 780px) {
+    @media (max-width: 760px) {
       .nav-hide { display: none; }
     }
-
-    .mag-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 18px;
-      font-family: var(--sans);
-      font-size: 13px;
-      font-weight: 600;
-      border: 1px solid var(--line);
-      background: rgba(14, 16, 20, 0.72);
-      color: var(--ink);
+    .theme-btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 4px;
       cursor: pointer;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background 0.2s ease;
     }
-    .mag-btn:hover { border-color: var(--copper); }
-    .mag-btn.primary {
-      background: var(--copper);
-      border-color: var(--copper);
-      color: #07080a;
-    }
-    .mag-btn.primary:hover {
-      background: var(--copper-bright);
-      border-color: var(--copper-bright);
-    }
+    .theme-btn:hover { color: var(--ink); border-color: var(--border-strong); }
 
+    /* Hero */
     .hero {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 112px 0 32px;
-    }
-    .hero-main {
-      max-width: 860px;
-      margin-top: clamp(20px, 6vh, 72px);
-    }
-    .kicker {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 22px;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .kicker-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 10px var(--emerald);
-    }
-    .hero-title {
-      margin: 0 0 24px;
-      font-family: var(--sans);
-      font-size: clamp(44px, 7.2vw, 108px);
-      line-height: 0.96;
-      letter-spacing: -0.04em;
-      font-weight: 700;
-    }
-    .hero-title em {
-      font-family: var(--serif);
-      font-style: italic;
-      font-weight: 400;
-      color: var(--copper-bright);
-      letter-spacing: -0.02em;
-      padding-right: 0.04em;
-    }
-    .line-mask {
-      display: block;
-      overflow: hidden;
-      padding-bottom: 0.06em;
-    }
-    .line-inner {
-      display: block;
-      transform: translateY(110%);
-      animation: revealUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    .line-mask:nth-child(2) .line-inner {
-      animation-delay: 0.12s;
-    }
-    @keyframes revealUp {
-      to { transform: translateY(0); }
-    }
-
-    .hero-sub {
-      font-family: var(--sans);
-      font-size: clamp(16px, 1.5vw, 19px);
-      line-height: 1.6;
-      color: var(--muted);
-      max-width: 580px;
-      margin: 0 0 32px;
-      font-weight: 400;
-    }
-    .hero-ctas {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-    }
-    .cmd-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 14px;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--muted);
-      border: 1px solid var(--line);
-      background: rgba(14, 16, 20, 0.72);
-    }
-    .cmd-chip code { color: var(--ink); }
-    .cmd-chip button {
-      background: none;
-      border: none;
-      color: var(--copper-bright);
-      font-family: var(--mono);
-      font-size: 11px;
-      cursor: pointer;
-      padding: 0;
-    }
-
-    .hero-hud {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 20px;
-      padding-top: 24px;
-      border-top: 1px solid var(--line);
-      font-size: 12px;
-      color: var(--muted);
-      flex-wrap: wrap;
-    }
-    .hud-mascot {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      font-family: var(--sans);
-    }
-    .hud-mascot img {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 1px solid var(--line-copper);
-      background: #f5f3ee;
-    }
-    .hud-coords {
-      display: flex;
-      gap: 22px;
-      font-family: var(--mono);
-      font-size: 11px;
-    }
-
-    .chapters-section {
-      padding: 12vh 0 16vh;
-      position: relative;
-    }
-    .chapters-layout {
+      padding: 56px 0 64px;
+      border-bottom: 1px solid var(--border);
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 48px;
+      grid-template-columns: 1fr 1.08fr;
+      gap: 44px;
       align-items: start;
     }
     @media (max-width: 920px) {
-      .chapters-layout { grid-template-columns: 1fr; }
+      .hero { grid-template-columns: 1fr; padding: 40px 0; }
     }
-    .chapters-sticky-meta {
-      position: sticky;
-      top: 120px;
-      padding-top: 12px;
-    }
-    @media (max-width: 920px) {
-      .chapters-sticky-meta { position: static; margin-bottom: 24px; }
-    }
-    .stage-label {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--copper-bright);
-      margin-bottom: 10px;
-    }
-    .stage-name {
-      font-family: var(--sans);
-      font-size: clamp(24px, 2.8vw, 34px);
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      margin: 0 0 10px;
-    }
-    .stage-readout {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .chapters-list {
-      display: flex;
-      flex-direction: column;
-      gap: 24vh;
-    }
-    .chapter {
-      padding: 36px 0 36px 28px;
-      border-left: 2px solid var(--line);
-      background: linear-gradient(90deg, rgba(7, 8, 10, 0.82) 0%, rgba(7, 8, 10, 0.42) 100%);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      transition: border-color 0.35s ease, opacity 0.35s ease;
-      opacity: 0.42;
-    }
-    .chapter.active {
-      border-left-color: var(--copper);
-      opacity: 1;
-    }
-    .chapter-num {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--copper-bright);
-      margin-bottom: 10px;
-    }
-    .chapter h2 {
-      margin: 0 0 14px;
-      font-family: var(--sans);
-      font-size: clamp(28px, 3.4vw, 42px);
-      font-weight: 700;
-      line-height: 1.08;
-      letter-spacing: -0.03em;
-    }
-    .chapter p {
+    .hero h1 {
       margin: 0 0 18px;
-      font-family: var(--sans);
+      font-size: clamp(32px, 4vw, 44px);
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+    }
+    .hero-lead {
+      margin: 0 0 26px;
+      color: var(--muted);
       font-size: 16px;
       line-height: 1.65;
-      color: var(--muted);
-      max-width: 520px;
     }
-    .chapter-spec {
-      display: inline-block;
-      font-family: var(--mono);
-      font-size: 11px;
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
       color: var(--ink);
-      padding: 6px 10px;
-      border: 1px solid var(--line);
-      background: rgba(14, 16, 20, 0.85);
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--ink); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
     }
 
-    .lab-section {
-      padding: 96px 0;
-      border-top: 1px solid var(--line);
-      background: rgba(7, 8, 10, 0.9);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+    .meta-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
     }
-    .lab-head {
+    .meta-strip img {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f5f3ee;
+      object-fit: cover;
+    }
+
+    /* Product Window */
+    .product-win {
+      border: 1px solid var(--term-border);
+      background: var(--term-bg);
+      color: var(--term-ink);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(17, 19, 23, 0.08);
+    }
+    .win-bar {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      gap: 24px;
-      flex-wrap: wrap;
-      margin-bottom: 32px;
+      align-items: center;
+      background: var(--term-surface);
+      border-bottom: 1px solid var(--term-border);
+      padding: 0 12px;
     }
-    .lab-head h2 {
+    .win-tabs {
+      display: flex;
+      gap: 2px;
+      overflow-x: auto;
+    }
+    .win-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--term-muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .win-tab:hover { color: var(--term-ink); }
+    .win-tab.active {
+      color: var(--term-ink);
+      border-bottom-color: var(--accent);
+    }
+    .copy-btn {
+      background: none;
+      border: 1px solid var(--term-border);
+      color: var(--term-muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--term-ink); border-color: var(--term-muted); }
+
+    .win-pane {
+      display: none;
+      padding: 18px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.65;
+      overflow-x: auto;
+      min-height: 320px;
+    }
+    .win-pane.active { display: block; }
+    .win-pane pre {
       margin: 0;
-      font-family: var(--sans);
-      font-size: clamp(32px, 4.2vw, 50px);
-      font-weight: 700;
-      letter-spacing: -0.035em;
-      line-height: 1.05;
+      white-space: pre;
     }
-    .lab-head span {
-      font-family: var(--sans);
-      font-size: 15px;
+    .c-muted { color: var(--term-muted); }
+    .c-accent { color: #f0885a; }
+    .c-ok { color: #4ac285; }
+    .c-err { color: #f27770; }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .mini-table th, .mini-table td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--term-border);
+    }
+    .mini-table th { color: var(--term-muted); font-weight: 500; }
+    .pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      border: 1px solid var(--term-border);
+    }
+    .pill-ok { color: #4ac285; border-color: rgba(74, 194, 133, 0.4); }
+    .pill-warn { color: #e2b14c; border-color: rgba(226, 177, 76, 0.4); }
+    .pill-freeze { color: #f0885a; border-color: rgba(240, 136, 90, 0.4); }
+
+    /* Sections */
+    section.band {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .band-head {
+      max-width: 680px;
+      margin-bottom: 28px;
+    }
+    .band-head h2 {
+      margin: 0 0 10px;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+      font-weight: 600;
+    }
+    .band-head p {
+      margin: 0;
       color: var(--muted);
+      font-size: 15px;
     }
 
-    .lab-tabs {
-      display: flex;
-      gap: 0;
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
+    .diagram-box {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 6px;
+      padding: 20px;
       margin-bottom: 28px;
       overflow-x: auto;
     }
-    .lab-tab {
-      flex: 1 0 auto;
-      background: transparent;
-      border: none;
-      border-right: 1px solid var(--line);
-      color: var(--muted);
-      padding: 14px 18px;
-      font-family: var(--sans);
-      font-size: 13px;
-      font-weight: 500;
-      text-align: left;
-      cursor: pointer;
-      transition: color 0.2s ease, background 0.2s ease;
-    }
-    .lab-tab:last-child { border-right: none; }
-    .lab-tab:hover { color: var(--ink); }
-    .lab-tab.active {
-      color: var(--ink);
-      background: rgba(232, 99, 46, 0.1);
-      box-shadow: inset 0 -2px 0 var(--copper);
-    }
 
-    .lab-grid {
+    .notes-grid {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 28px;
-      align-items: stretch;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
     }
-    @media (max-width: 900px) {
-      .lab-grid { grid-template-columns: 1fr; }
+    @media (max-width: 820px) {
+      .notes-grid { grid-template-columns: 1fr; }
     }
-    .term-panel {
-      border: 1px solid var(--line);
-      background: #050608;
-      display: flex;
-      flex-direction: column;
+    .note h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 600;
     }
-    .term-bar {
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--line);
-      display: flex;
-      justify-content: space-between;
-      font-family: var(--mono);
-      font-size: 11px;
+    .note p {
+      margin: 0;
       color: var(--muted);
-    }
-    .term-body {
-      padding: 20px;
-      font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.75;
-      min-height: 220px;
-      white-space: pre-wrap;
-      color: var(--ink);
-    }
-    .term-cursor {
-      display: inline-block;
-      width: 7px;
-      height: 14px;
-      background: var(--copper-bright);
-      vertical-align: middle;
-      animation: blink 1s step-end infinite;
-    }
-    @keyframes blink { 50% { opacity: 0; } }
-
-    .viz-panel {
-      border: 1px solid var(--line);
-      background: var(--bg-elev);
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 18px;
-    }
-    .viz-title {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .fsm-bar {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-    }
-    .fsm-step {
-      padding: 7px 3px;
-      text-align: center;
-      font-family: var(--mono);
-      font-size: 9px;
-      border: 1px solid var(--line);
-      color: var(--dim);
-      transition: all 0.25s ease;
-    }
-    .fsm-step.on {
-      border-color: var(--emerald);
-      color: var(--emerald);
-    }
-    .fsm-step.frozen {
-      border-color: var(--copper);
-      color: var(--copper-bright);
-      background: rgba(232, 99, 46, 0.12);
+      font-size: 14px;
+      line-height: 1.65;
     }
 
-    .release-section {
-      padding: 84px 0 64px;
-      border-top: 1px solid var(--line);
-      background: rgba(7, 8, 10, 0.94);
+    /* Comparison Table */
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      overflow-x: auto;
     }
-    .rel-table {
+    table.cmp {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 28px;
+      font-size: 13px;
     }
-    .rel-table th, .rel-table td {
+    table.cmp th, table.cmp td {
       text-align: left;
-      padding: 14px 12px;
-      border-bottom: 1px solid var(--line);
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    table.cmp th {
+      background: var(--surface-subtle);
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--ink);
+    }
+    table.cmp tr:last-child td { border-bottom: none; }
+    table.cmp td:first-child { font-weight: 500; white-space: nowrap; }
+
+    /* Virtuoso Split */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    .code-block {
+      background: var(--term-bg);
+      color: var(--term-ink);
+      border: 1px solid var(--term-border);
+      border-radius: 6px;
+      padding: 16px;
       font-family: var(--mono);
       font-size: 12px;
+      line-height: 1.65;
+      overflow-x: auto;
+      margin: 0;
     }
-    .rel-table th {
-      font-family: var(--sans);
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 500;
-    }
-    .rel-table tr:hover td { background: rgba(244, 242, 236, 0.03); }
-    .rel-link {
-      color: var(--copper-bright);
-    }
-    .rel-link:hover { text-decoration: underline; }
 
-    .mega-footer {
-      padding: 64px 0 36px;
-      border-top: 1px solid var(--line);
-      background: #050608;
-      overflow: hidden;
-    }
-    .mega-word {
-      font-family: var(--sans);
-      font-size: clamp(72px, 18.5vw, 250px);
-      font-weight: 800;
-      line-height: 0.85;
-      letter-spacing: -0.05em;
-      color: rgba(244, 242, 236, 0.055);
-      user-select: none;
-      margin: 0 0 28px;
-      text-align: center;
-    }
-    .foot-bar {
+    /* Footer */
+    footer {
+      padding: 32px 0 48px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 16px;
-      font-family: var(--sans);
       font-size: 13px;
       color: var(--muted);
     }
@@ -578,539 +407,377 @@
       gap: 20px;
       flex-wrap: wrap;
     }
-    .foot-links a:hover { color: var(--ink); }
+    .foot-links a:hover { color: var(--ink); text-decoration: underline; }
   </style>
 </head>
 <body>
-  <canvas id="silicon-canvas" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
-  <div id="cursorGlow" class="cursor-glow" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#">
+        <img src="../assets/castor-mark.svg" width="22" height="22" alt="Castor">
+        <span>Castor</span>
+        <span class="ver">1.0.0</span>
+      </a>
+      <nav class="nav-links">
+        <a class="nav-hide" href="#disk-layout">Disk Layout</a>
+        <a class="nav-hide" href="#comparison">Tradeoffs</a>
+        <a class="nav-hide" href="#virtuoso">Virtuoso SKILL</a>
+        <a class="nav-hide" href="#downloads">Downloads</a>
+        <a href="../docs/quick-start.md">Docs</a>
+        <a href="https://github.com/castor-eda/castor">GitHub</a>
+        <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">Dark</button>
+      </nav>
+    </div>
+  </header>
 
-  <div class="content-layer">
-    <nav class="topbar">
-      <div class="topbar-inner">
-        <a class="brand" href="#">
-          <img src="../assets/castor-mark.svg" width="24" height="24" alt="Castor">
-          <span>Castor</span>
-          <span class="ver-pill">1.0.0</span>
-        </a>
-        <div class="nav-links">
-          <a class="nav-hide" href="#architecture">How it works</a>
-          <a class="nav-hide" href="#lab">Demo</a>
-          <a class="nav-hide" href="../docs/quick-start.md">Docs</a>
-          <a class="nav-hide" href="../integrations/virtuoso/README.md">Virtuoso SKILL</a>
-          <a class="mag-btn" href="https://github.com/castor-eda/castor">GitHub &#8599;</a>
-          <a class="mag-btn primary" href="#releases">Download</a>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Design data management for OpenAccess, built on Git.</h1>
+        <p class="hero-lead">Castor adds atomic cellview locking, a shared hardlink cache, and IP release tracking on top of standard Git repositories. It compiles to two static Go binaries and works alongside Cadence Virtuoso, Xschem, Magic, and KLayout.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#downloads">Download 1.0.0</a>
+          <a class="btn" href="../docs/quick-start.md">Quick Start</a>
+          <a class="btn" href="https://github.com/castor-eda/castor">Source on GitHub</a>
         </div>
-      </div>
-    </nav>
-
-    <header class="hero wrap">
-      <div class="hero-main">
-        <div class="kicker">
-          <span class="kicker-dot"></span>
-          <span>Open-source design data management · Apache-2.0</span>
-        </div>
-        <h1 class="hero-title">
-          <span class="line-mask"><span class="line-inner">Version control that actually</span></span>
-          <span class="line-mask"><span class="line-inner">works with <em>OpenAccess.</em></span></span>
-        </h1>
-        <p class="hero-sub">Git breaks on binary layouts. Commercial DM tools cost five figures a year. Castor locks cellview folders on top of plain Git, keeps PDKs in a shared cache, and stays out of your way.</p>
-        <div class="hero-ctas">
-          <a class="mag-btn primary" href="#lab">Try the demo</a>
-          <a class="mag-btn" href="../docs/quick-start.md">Read the docs</a>
-          <div class="cmd-chip">
-            <code id="heroCmd">make build &amp;&amp; ./bin/castor doctor</code>
-            <button onclick="copyHeroCmd(this)">Copy</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="hero-hud">
-        <div class="hud-mascot">
+        <div class="meta-strip">
           <img src="../assets/castor-mascot.png" alt="Castor mascot" onerror="this.src='../assets/castor-mark.svg'">
           <div>
-            <div style="color:var(--ink);font-weight:600;">Castor 1.0.0</div>
-            <div>Two static Go binaries. No license server, no vendor lock-in.</div>
+            <div style="color:var(--ink);font-weight:500;">Apache-2.0 · Go 1.25 (CGO_ENABLED=0)</div>
+            <div>Prebuilt binaries for Linux amd64/arm64 and macOS arm64.</div>
           </div>
-        </div>
-        <div class="hud-coords">
-          <span id="coordX">DIE_X: 0.00</span>
-          <span id="coordY">DIE_Y: 0.00</span>
-          <span id="scrollPct">SCROLL: 00%</span>
         </div>
       </div>
-    </header>
 
-    <section id="architecture" class="chapters-section wrap">
-      <div class="chapters-layout">
-        <div class="chapters-sticky-meta">
-          <div class="stage-label" id="stageLabel">01 · Locking</div>
-          <h3 class="stage-name" id="stageName">One lock per cellview</h3>
-          <div class="stage-readout" id="stageReadout">castord SQLite or Git LFS File Locking</div>
-        </div>
-
-        <div class="chapters-list">
-          <article class="chapter active" data-layer="0" data-label="01 · Locking" data-name="One lock per cellview" data-readout="castord SQLite or Git LFS File Locking">
-            <div class="chapter-num">01 · Locking</div>
-            <h2>One lock per cellview</h2>
-            <p>You can't three-way merge a layout.oa file. When someone checks out a cellview, Castor locks the whole directory through a small SQLite server or plain Git LFS so nobody overwrites a day's layout work.</p>
-            <span class="chapter-spec">castor co pll_analog/vco/layout</span>
-          </article>
-
-          <article class="chapter" data-layer="1" data-label="02 · Cache" data-name="Shared cache, no broken symlinks" data-readout="Read-only cds.lib refs + 0444 hardlinks">
-            <div class="chapter-num">02 · Cache</div>
-            <h2>Shared cache, no broken symlinks</h2>
-            <p>Putting symlinks inside OpenAccess views breaks Virtuoso lock files. Castor points read-only PDKs straight to a shared cache in cds.lib, and links editable IPs as read-only hardlinks that split into a fresh writable copy only when you check them out.</p>
-            <span class="chapter-spec">inode #88412 (0444) -> checkout -> inode #91047 (0644)</span>
-          </article>
-
-          <article class="chapter" data-layer="2" data-label="03 · IP Catalog" data-name="Know what passed DRC before tapeout" data-readout="7-state lifecycle + where-used lookup">
-            <div class="chapter-num">03 · IP Catalog</div>
-            <h2>Know what passed DRC before tapeout</h2>
-            <p>Track IP releases from draft to DRC clean, LVS clean, and frozen. Pin minimum states in castor.yaml so unverified blocks can't sneak into a workspace, and check which chips depend on an IP before changing it.</p>
-            <span class="chapter-spec">castor catalog promote --to DRC_CLEAN</span>
-          </article>
-
-          <article class="chapter" data-layer="3" data-label="04 · Tapeout Freeze" data-name="Freeze the workspace before foundry handoff" data-readout="SHA-256 checksums + Bill of Materials">
-            <div class="chapter-num">04 · Tapeout Freeze</div>
-            <h2>Freeze the workspace before foundry handoff</h2>
-            <p>Generate a bill of materials straight from castor.lock and hash every tracked file into a SHA-256 freeze file. If someone forgets to close a .cdslck or modifies a file after signoff, Castor catches it immediately.</p>
-            <span class="chapter-spec">castor release freeze tapeout-rc1</span>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section id="lab" class="lab-section">
-      <div class="wrap">
-        <div class="lab-head">
-          <h2>See what happens on disk</h2>
-          <span>Click through a real two-engineer session</span>
-        </div>
-
-        <div class="lab-tabs">
-          <button class="lab-tab active" onclick="runLab(0)">1. Create workspace</button>
-          <button class="lab-tab" onclick="runLab(1)">2. Alice checks out</button>
-          <button class="lab-tab" onclick="runLab(2)">3. Bob hits the lock</button>
-          <button class="lab-tab" onclick="runLab(3)">4. Check in safely</button>
-          <button class="lab-tab" onclick="runLab(4)">5. Freeze for tapeout</button>
-        </div>
-
-        <div class="lab-grid">
-          <div class="term-panel">
-            <div class="term-bar">
-              <span>castor cli</span>
-              <span id="labStatus">exit 0</span>
-            </div>
-            <div class="term-body"><span id="termOut"></span><span class="term-cursor"></span></div>
+      <div class="product-win">
+        <div class="win-bar">
+          <div class="win-tabs">
+            <button class="win-tab active" onclick="showTab(0)">Terminal</button>
+            <button class="win-tab" onclick="showTab(1)">castor.yaml &amp; cds.lib</button>
+            <button class="win-tab" onclick="showTab(2)">castord UI</button>
           </div>
+          <button class="copy-btn" onclick="copyPane()">Copy</button>
+        </div>
 
-          <div class="viz-panel">
-            <div class="viz-title">Disk inode and lock state</div>
-            <svg viewBox="0 0 420 148" width="100%" aria-label="Inode copy-on-write diagram">
-              <rect x="8" y="16" width="166" height="58" fill="#07080a" stroke="#282e38"/>
-              <text x="18" y="37" fill="#9aa1ad" font-family="Fragment Mono, monospace" font-size="10">SHARED CACHE SNAPSHOT</text>
-              <text x="18" y="57" fill="#f4f2ec" font-family="Fragment Mono, monospace" font-size="11">inode #88412 · 0444</text>
+        <div class="win-pane active" id="pane-0">
+<pre><span class="c-muted">$ castor ws create -m castor.yaml ./chip_ws</span>
+Created workspace for chip_top (2 IPs)
 
-              <path id="forkPath" d="M174 45 C215 45, 215 102, 246 102" fill="none" stroke="#26a66e" stroke-width="2" stroke-dasharray="4 4"/>
-              <path id="directPath" d="M174 45 L246 45" fill="none" stroke="#e8632e" stroke-width="2"/>
+<span class="c-muted">$ castor co pll_analog/vco/layout --owner alice</span>
+Checked out: pll_analog/vco/layout
 
-              <rect id="wsBox" x="246" y="16" width="166" height="58" fill="#07080a" stroke="#26a66e"/>
-              <text x="256" y="37" fill="#9aa1ad" font-family="Fragment Mono, monospace" font-size="10">WORKSPACE FILE</text>
-              <text id="wsInodeText" x="256" y="57" fill="#26a66e" font-family="Fragment Mono, monospace" font-size="11">inode #88412 · 0444</text>
+<span class="c-muted">$ castor co pll_analog/vco/layout --owner bob</span>
+<span class="c-err">error: cellview already locked: pll_analog/vco/layout held by alice on eda01</span>
 
-              <rect id="lockBox" x="246" y="84" width="166" height="48" fill="#07080a" stroke="#282e38"/>
-              <text x="256" y="103" fill="#9aa1ad" font-family="Fragment Mono, monospace" font-size="10">CASTORD LOCK</text>
-              <text id="lockText" x="256" y="121" fill="#f4f2ec" font-family="Fragment Mono, monospace" font-size="11">unlocked</text>
-            </svg>
+<span class="c-muted">$ castor ci pll_analog/vco/layout -m "Tighten varactor guard ring"</span>
+<span class="c-ok">Checked in pll_analog/vco/layout</span>
 
-            <div>
-              <div class="viz-title" style="margin-bottom:8px;">Release gate state</div>
-              <div id="fsmBar" class="fsm-bar"></div>
-            </div>
-          </div>
+<span class="c-muted">$ castor release freeze tapeout-rc1</span>
+Froze tapeout-rc1 -&gt; castor-freeze-tapeout-rc1.json (bundle=9c4f1e2a0b71)</pre>
+        </div>
+
+        <div class="win-pane" id="pane-1">
+<pre><span class="c-muted"># castor.yaml</span>
+version: 1
+project: chip_top
+lock_backend:
+  type: server
+  url: http://eda-locks.internal:8420
+ips:
+  - name: pdk_base
+    repo: https://git.example.com/eda/pdk-base.git
+    ref: v1.0.0
+    mode: readonly
+    min_state: DRC_CLEAN
+    libraries:
+      - name: pdk_devices
+        path: libs/pdk_devices
+  - name: pll_core
+    repo: https://git.example.com/analog/pll-core.git
+    ref: main
+    mode: editable
+    libraries:
+      - name: pll_analog
+        path: oa/pll_analog
+
+<span class="c-muted"># Generated cds.lib</span>
+<span class="c-accent">DEFINE pdk_devices /shared/.castor/cache/snapshots/a19f02.../libs/pdk_devices</span>
+<span class="c-ok">DEFINE pll_analog /home/alice/chip_ws/ips/pll_core/oa/pll_analog</span></pre>
+        </div>
+
+        <div class="win-pane" id="pane-2">
+          <div style="color:var(--term-muted);margin-bottom:10px;font-size:11px;">ACTIVE CELLVIEW LOCKS (castord :8420)</div>
+          <table class="mini-table" style="margin-bottom:20px;">
+            <thead>
+              <tr><th>Target</th><th>Owner</th><th>Host</th><th>Age</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>pll_analog/vco/layout</td><td>alice</td><td>eda01</td><td>4m 12s</td></tr>
+              <tr><td>adc_top/sar_comp/schematic</td><td>bob</td><td>eda02</td><td>18m 05s</td></tr>
+            </tbody>
+          </table>
+
+          <div style="color:var(--term-muted);margin-bottom:10px;font-size:11px;">IP CATALOG &amp; RELEASE GATES</div>
+          <table class="mini-table">
+            <thead>
+              <tr><th>IP</th><th>Version</th><th>State</th><th>Commit</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>pdk_base</td><td>v1.0.0</td><td><span class="pill pill-ok">DRC_CLEAN</span></td><td>9f8a1c3d</td></tr>
+              <tr><td>adc_core</td><td>v2.1.0</td><td><span class="pill pill-freeze">FROZEN</span></td><td>4e20b18a</td></tr>
+              <tr><td>pll_core</td><td>main</td><td><span class="pill pill-warn">REVIEW</span></td><td>7c11d904</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <section id="releases" class="release-section">
-      <div class="wrap">
-        <div class="lab-head" style="margin-bottom:12px;">
-          <h2>Download 1.0.0</h2>
-          <span>Single static binaries. Drop them in your PATH.</span>
+    <section id="disk-layout" class="band">
+      <div class="band-head">
+        <h2>How workspaces work on disk</h2>
+        <p>OpenAccess breaks if individual cellview files or folders are symbolic links. Castor keeps read-only PDKs directly in the shared cache, and populates editable IPs with read-only hardlinks that split only on checkout.</p>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 960 210" width="100%" style="min-width:680px;display:block;" aria-label="Castor 2-tier cache and copy-on-write diagram">
+          <rect x="10" y="18" width="270" height="172" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
+          <text x="26" y="42" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">SHARED CACHE (~/.castor/cache)</text>
+          <rect x="26" y="58" width="238" height="44" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.18"/>
+          <text x="36" y="77" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pdk_base</text>
+          <text x="36" y="93" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="10">files: 0444 read-only</text>
+          <rect x="26" y="118" width="238" height="54" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.18"/>
+          <text x="36" y="138" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pll_core</text>
+          <text x="36" y="155" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="10">layout.oa (inode #88412, 0444)</text>
+
+          <path d="M264 80 L368 62" fill="none" stroke="#b84a1b" stroke-width="1.6"/>
+          <text x="284" y="61" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="10">cds.lib DEFINE</text>
+
+          <path d="M264 145 L368 145" fill="none" stroke="#157347" stroke-width="1.6"/>
+          <text x="278" y="136" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="10">hardlink (0444)</text>
+
+          <rect x="368" y="18" width="290" height="74" rx="4" fill="none" stroke="#b84a1b" stroke-opacity="0.65"/>
+          <text x="384" y="42" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">TIER 1 · READONLY (cds.lib)</text>
+          <text x="384" y="62" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">DEFINE pdk_devices &lt;cache&gt;/...</text>
+          <text x="384" y="78" fill="currentColor" opacity="0.7" font-family="IBM Plex Mono, monospace" font-size="10">0 bytes duplicated in workspace</text>
+
+          <rect x="368" y="110" width="290" height="80" rx="4" fill="none" stroke="#157347" stroke-opacity="0.65"/>
+          <text x="384" y="134" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">TIER 2 · EDITABLE WORKTREE</text>
+          <text x="384" y="154" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">ips/pll_core/oa/pll_analog/vco/layout</text>
+          <text x="384" y="172" fill="currentColor" opacity="0.7" font-family="IBM Plex Mono, monospace" font-size="10">unlocked: inode #88412 (0444)</text>
+
+          <path d="M658 150 L728 150" fill="none" stroke="#b84a1b" stroke-width="1.6"/>
+          <text x="665" y="140" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="10">castor co</text>
+
+          <rect x="728" y="110" width="222" height="80" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+          <text x="742" y="134" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">COPY-ON-WRITE CHECKOUT</text>
+          <text x="742" y="154" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="11">new inode #91047 (0644)</text>
+          <text x="742" y="172" fill="currentColor" opacity="0.7" font-family="IBM Plex Mono, monospace" font-size="10">cache #88412 stays untouched</text>
+        </svg>
+      </div>
+
+      <div class="notes-grid">
+        <div class="note">
+          <h3>Atomic cellview locks</h3>
+          <p>When a designer runs <code>castor co</code>, Castor verifies the local clone is not behind <code>origin</code>, acquires a lock for the cellview directory, and splits hardlinks via atomic rename. On <code>--all-views</code>, a lock conflict on one view rolls back the rest.</p>
         </div>
-        <table class="rel-table">
+        <div class="note">
+          <h3>OpenAccess hygiene</h3>
+          <p><code>castor ci</code> refuses to commit if an active <code>.cdslck</code> or <code>.sLK</code> file exists on disk (unless <code>--force</code> is passed), stages deleted tracked files inside the view, pushes with <code>--autostash</code> rebase, and restores <code>0444</code>.</p>
+        </div>
+        <div class="note">
+          <h3>Release gates and freeze</h3>
+          <p>Lead engineers promote IP tags through seven states from <code>DRAFT</code> to immutable <code>FROZEN</code>. Before tapeout, <code>castor release freeze</code> verifies clean trees and writes a SHA-256 seal across all tracked files.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="comparison" class="band">
+      <div class="band-head">
+        <h2>Comparison and tradeoffs</h2>
+        <p>Castor targets small-to-mid analog, mixed-signal, and open-silicon teams that want Git-native design management without five-figure license bills. Here is where it fits and what it intentionally trades off.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="cmp">
           <thead>
             <tr>
-              <th>Platform</th>
-              <th>CLI</th>
-              <th>Server</th>
-              <th>Notes</th>
+              <th>Capability</th>
+              <th>Plain Git + LFS</th>
+              <th>Castor (LFS mode)</th>
+              <th>Castor (castord mode)</th>
+              <th>Commercial DM Suites</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>linux/amd64</td>
-              <td><a class="rel-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-amd64">castor-linux-amd64</a></td>
-              <td><a class="rel-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-amd64">castord-linux-amd64</a></td>
-              <td>Static ELF, no libc needed</td>
+              <td>Binary cellview locking</td>
+              <td>Manual per-file <code>git lfs lock</code></td>
+              <td>Cellview anchor lock + local <code>0444</code> enforcement</td>
+              <td>Atomic directory lock + owner/host/workspace metadata</td>
+              <td>Native server locking</td>
             </tr>
             <tr>
-              <td>linux/arm64</td>
-              <td><a class="rel-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-arm64">castor-linux-arm64</a></td>
-              <td><a class="rel-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-arm64">castord-linux-arm64</a></td>
-              <td>Static ELF, Graviton ready</td>
+              <td>PDK &amp; IP disk footprint</td>
+              <td>Full clone per workspace</td>
+              <td>Tier 1 <code>cds.lib</code> cache + Tier 2 hardlinks</td>
+              <td>Tier 1 <code>cds.lib</code> cache + Tier 2 hardlinks</td>
+              <td>Virtual views / P2P cache</td>
             </tr>
             <tr>
-              <td>darwin/arm64</td>
-              <td><a class="rel-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-darwin-arm64">castor-darwin-arm64</a></td>
-              <td><a class="rel-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-darwin-arm64">castord-darwin-arm64</a></td>
-              <td>Apple Silicon</td>
+              <td>Cadence Virtuoso hook</td>
+              <td>None (or community SKILL)</td>
+              <td>Public SKILL (<code>cdsLibMgr.il</code> + <code>PreAutoCheckOut</code>)</td>
+              <td>Public SKILL (<code>cdsLibMgr.il</code> + <code>PreAutoCheckOut</code>)</td>
+              <td>Closed partner C-GDM (<code>libgdm*.so</code>)</td>
             </tr>
             <tr>
-              <td>checksums</td>
-              <td colspan="2"><a class="rel-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a></td>
-              <td>SHA-256 verification</td>
+              <td>Server &amp; scale model</td>
+              <td>Any Git host</td>
+              <td>Any Git host (zero server)</td>
+              <td>Single SQLite WAL binary (keep DB on local SSD, not NFS)</td>
+              <td>Multi-site distributed P4/Postgres clusters</td>
+            </tr>
+            <tr>
+              <td>IP catalog &amp; where-used</td>
+              <td>Manual tags</td>
+              <td><code>castor.lock</code> + BOM</td>
+              <td>7-state FSM gates + <code>where-used</code> + Web UI</td>
+              <td>Enterprise PLM catalog</td>
+            </tr>
+            <tr>
+              <td>Tapeout verification</td>
+              <td><code>git archive</code></td>
+              <td>SHA-256 freeze + BOM</td>
+              <td>SHA-256 freeze + BOM + audit log</td>
+              <td>Enterprise signoff gates</td>
+            </tr>
+            <tr>
+              <td>License</td>
+              <td>Open source</td>
+              <td>Apache-2.0</td>
+              <td>Apache-2.0</td>
+              <td>Commercial per-seat</td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
 
-    <footer class="mega-footer">
-      <div class="wrap">
-        <div class="mega-word">CASTOR</div>
-        <div class="foot-bar">
-          <span>Castor 1.0.0 · Apache-2.0</span>
-          <div class="foot-links">
-            <a href="https://github.com/castor-eda/castor">GitHub</a>
-            <a href="../docs/quick-start.md">Quick Start</a>
-            <a href="../docs/designer-guide.md">Designer Guide</a>
-            <a href="../docs/lead-guide.md">Lead Guide</a>
-            <a href="../integrations/virtuoso/README.md">Virtuoso SKILL</a>
-          </div>
+    <section id="virtuoso" class="band">
+      <div class="band-head">
+        <h2>Cadence Virtuoso and Open-EDA integration</h2>
+        <p>Castor uses Cadence's public SKILL APIs calling <code>castor --json</code> over <code>ipcBeginProcess</code>, so no proprietary C-GDM library is required. It also tracks <code>*.sch</code>, <code>*.sym</code>, <code>*.mag</code>, <code>*.gds</code>, and <code>*.oas</code> files for Xschem, Magic, and KLayout.</p>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <h3 style="margin-top:0;font-size:16px;">Load in .cdsinit</h3>
+          <pre class="code-block">let((csSkillDir)
+    csSkillDir = "/path/to/castor/integrations/virtuoso"
+    loadi(strcat(csSkillDir "/castor.il"))
+    loadi(strcat(csSkillDir "/triggers.il"))
+)</pre>
+        </div>
+        <div>
+          <h3 style="margin-top:0;font-size:16px;">Included SKILL integration</h3>
+          <ul style="margin:0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.8;">
+            <li><code>cdsLibMgr.il</code> registers Check Out, Check In, Cancel Checkout, CellView History, Show Active Locks, and Update Workspace on cellviews.</li>
+            <li><code>triggers.il</code> binds <code>PreAutoCheckOut</code> so opening a read-only view for edit acquires the lock automatically or displays who holds it.</li>
+            <li><code>castor.il</code> prompts for a commit message via <code>hiCreateAppForm</code> and drains IPC output safely before waiting for exit status.</li>
+          </ul>
         </div>
       </div>
+    </section>
+
+    <section id="downloads" class="band">
+      <div class="band-head">
+        <h2>Downloads (1.0.0)</h2>
+        <p>Static <code>CGO_ENABLED=0</code> binaries built by GitHub Actions and verified with <code>SHA256SUMS.txt</code>.</p>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom:20px;">
+        <table class="cmp">
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>CLI</th>
+              <th>Control Plane Server</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>linux/amd64</td>
+              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-amd64">castor-linux-amd64</a></td>
+              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-amd64">castord-linux-amd64</a></td>
+              <td>Static ELF binary</td>
+            </tr>
+            <tr>
+              <td>linux/arm64</td>
+              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-arm64">castor-linux-arm64</a></td>
+              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-arm64">castord-linux-arm64</a></td>
+              <td>Static ELF binary</td>
+            </tr>
+            <tr>
+              <td>darwin/arm64</td>
+              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-darwin-arm64">castor-darwin-arm64</a></td>
+              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-darwin-arm64">castord-darwin-arm64</a></td>
+              <td>Apple Silicon macOS</td>
+            </tr>
+            <tr>
+              <td>checksums</td>
+              <td colspan="2"><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a></td>
+              <td>SHA-256 verification</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <pre class="code-block">curl -fsSL -o castor https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-amd64
+chmod +x castor &amp;&amp; ./castor version &amp;&amp; ./castor doctor</pre>
+    </section>
+
+    <footer>
+      <span>Castor 1.0.0 · Apache-2.0 License</span>
+      <div class="foot-links">
+        <a href="https://github.com/castor-eda/castor">GitHub</a>
+        <a href="../docs/quick-start.md">Quick Start</a>
+        <a href="../docs/designer-guide.md">Designer Guide</a>
+        <a href="../docs/lead-guide.md">Lead Guide</a>
+        <a href="../docs/admin-security.md">Admin &amp; Security</a>
+        <a href="../docs/faq.md">FAQ</a>
+      </div>
     </footer>
-  </div>
+  </main>
 
   <script>
-    const LAB_SCENARIOS = [
-      {
-        status: 'exit 0',
-        cmd: '$ castor ws create -m castor.yaml ./chip_ws\nResolving IP DAG... 2 IPs (pdk_base@v1.0.0 [DRC_CLEAN], pll_core@main)\nLinking shared cache files at 0444...\nWrote cds.lib and castor.lock\nCreated workspace for chip_top (2 IPs)',
-        inode: 'inode #88412 · 0444',
-        wsColor: '#26a66e',
-        lock: 'unlocked',
-        lockColor: '#9aa1ad',
-        forkDash: '4 4',
-        fsmIdx: 2,
-        frozen: false
-      },
-      {
-        status: 'exit 0',
-        cmd: '$ castor co pll_analog/vco/layout --owner alice\nChecking remote HEAD... up to date\nAcquired lock on pll_analog/vco/layout\nSplit hardlink via Copy-on-Write -> chmod 0644\nChecked out: pll_analog/vco/layout',
-        inode: 'inode #91047 · 0644',
-        wsColor: '#e8632e',
-        lock: 'alice@eda01',
-        lockColor: '#ff8b57',
-        forkDash: '0',
-        fsmIdx: 2,
-        frozen: false
-      },
-      {
-        status: 'exit 1 (409)',
-        cmd: '$ castor co pll_analog/vco/layout --owner bob\nerror: cellview already locked: pll_analog/vco/layout held by alice on eda01 since 2026-12-11T18:14:02Z',
-        inode: 'inode #88412 · 0444',
-        wsColor: '#e05252',
-        lock: 'blocked (alice)',
-        lockColor: '#e05252',
-        forkDash: '4 4',
-        fsmIdx: 2,
-        frozen: false
-      },
-      {
-        status: 'exit 0',
-        cmd: '$ castor ci pll_analog/vco/layout -m "Tighten guard ring"\nNo active .cdslck files found\nCommitted 9f8a1c3d -> pushed origin/main\nReleased lock and set 0444 read-only\nChecked in pll_analog/vco/layout',
-        inode: 'inode #91047 · 0444',
-        wsColor: '#26a66e',
-        lock: 'unlocked',
-        lockColor: '#26a66e',
-        forkDash: '4 4',
-        fsmIdx: 4,
-        frozen: false
-      },
-      {
-        status: 'exit 0',
-        cmd: '$ castor release freeze tapeout-rc1\nAll min_state gates passed\nHashed 2 IP trees (SHA-256)\nWrote castor-freeze-tapeout-rc1.json (bundle=9c4f1e2a0b71)',
-        inode: 'SHA-256 sealed',
-        wsColor: '#ff8b57',
-        lock: 'frozen',
-        lockColor: '#ff8b57',
-        forkDash: '0',
-        fsmIdx: 6,
-        frozen: true
-      }
-    ];
-
-    const FSM_NAMES = ['DRAFT', 'REVIEW', 'DRC', 'LVS', 'VERIF', 'READY', 'FROZEN'];
-    let typeTimer = null;
-
-    function runLab(idx) {
-      document.querySelectorAll('.lab-tab').forEach((el, i) => el.classList.toggle('active', i === idx));
-      const sc = LAB_SCENARIOS[idx];
-      document.getElementById('labStatus').textContent = sc.status;
-      document.getElementById('wsBox').setAttribute('stroke', sc.wsColor);
-      const wsTxt = document.getElementById('wsInodeText');
-      wsTxt.textContent = sc.inode;
-      wsTxt.setAttribute('fill', sc.wsColor);
-
-      const lkTxt = document.getElementById('lockText');
-      lkTxt.textContent = sc.lock;
-      lkTxt.setAttribute('fill', sc.lockColor);
-      document.getElementById('lockBox').setAttribute('stroke', sc.lockColor);
-      document.getElementById('forkPath').setAttribute('stroke-dasharray', sc.forkDash);
-      document.getElementById('forkPath').setAttribute('stroke', sc.wsColor);
-
-      document.getElementById('fsmBar').innerHTML = FSM_NAMES.map((name, i) => {
-        let cls = 'fsm-step';
-        if (i <= sc.fsmIdx) cls += sc.frozen ? ' frozen' : ' on';
-        return '<div class="' + cls + '">' + name + '</div>';
-      }).join('');
-
-      clearInterval(typeTimer);
-      const termEl = document.getElementById('termOut');
-      termEl.textContent = '';
-      let pos = 0;
-      typeTimer = setInterval(() => {
-        pos += 3;
-        termEl.textContent = sc.cmd.slice(0, pos);
-        if (pos >= sc.cmd.length) clearInterval(typeTimer);
-      }, 12);
+    function showTab(idx) {
+      document.querySelectorAll('.win-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+      document.querySelectorAll('.win-pane').forEach((p, i) => p.classList.toggle('active', i === idx));
     }
 
-    function copyHeroCmd(btn) {
-      const text = document.getElementById('heroCmd').textContent;
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(text);
-        btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
-      }
+    function copyPane() {
+      const active = document.querySelector('.win-pane.active');
+      if (!active || !navigator.clipboard) return;
+      const text = active.innerText.trim();
+      navigator.clipboard.writeText(text);
+      const btn = document.querySelector('.copy-btn');
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
     }
 
-    const pointer = { nx: 0, ny: 0 };
-    const glow = document.getElementById('cursorGlow');
-    window.addEventListener('mousemove', e => {
-      pointer.nx = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.ny = -(e.clientY / window.innerHeight) * 2 + 1;
-      glow.style.left = e.clientX + 'px';
-      glow.style.top = e.clientY + 'px';
-      document.getElementById('coordX').textContent = 'DIE_X: ' + pointer.nx.toFixed(2);
-      document.getElementById('coordY').textContent = 'DIE_Y: ' + pointer.ny.toFixed(2);
-    });
-
-    const chapters = document.querySelectorAll('.chapter');
-    const obs = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          chapters.forEach(c => c.classList.remove('active'));
-          entry.target.classList.add('active');
-          document.getElementById('stageLabel').textContent = entry.target.dataset.label;
-          document.getElementById('stageName').textContent = entry.target.dataset.name;
-          document.getElementById('stageReadout').textContent = entry.target.dataset.readout;
-          window.__castorActiveLayer = Number(entry.target.dataset.layer || 0);
-        }
-      });
-    }, { threshold: 0.45 });
-    chapters.forEach(c => obs.observe(c));
-
-    window.addEventListener('scroll', () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const pct = Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100)));
-      document.getElementById('scrollPct').textContent = 'SCROLL: ' + String(pct).padStart(2, '0') + '%';
-    });
-
-    runLab(0);
-    window.__castorPointer = pointer;
-    window.__castorActiveLayer = 0;
-  </script>
-
-  <script type="module">
-    const canvas = document.getElementById('silicon-canvas');
-
-    function start2DFallback() {
-      const ctx = canvas.getContext('2d');
-      function draw(t) {
-        const w = canvas.width = window.innerWidth;
-        const h = canvas.height = window.innerHeight;
-        ctx.clearRect(0, 0, w, h);
-        const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        const sp = Math.min(1, Math.max(0, window.scrollY / maxS));
-        const explode = Math.sin(sp * Math.PI) * 56;
-        const cx = w * (w > 900 ? 0.34 : 0.5);
-        const cy = h * 0.52;
-        for (let i = 0; i < 4; i++) {
-          const y = cy + (1.5 - i) * (18 + explode * 0.65) + Math.sin(t * 0.001 + i) * 3;
-          const size = 150 - i * 10;
-          ctx.save();
-          ctx.translate(cx, y);
-          ctx.scale(1, 0.52);
-          ctx.rotate(Math.PI / 4 + sp * 0.5);
-          ctx.fillStyle = i === (window.__castorActiveLayer || 0) ? 'rgba(232,99,46,0.22)' : 'rgba(18,22,28,0.85)';
-          ctx.strokeStyle = i === (window.__castorActiveLayer || 0) ? '#ff8b57' : 'rgba(244,242,236,0.28)';
-          ctx.lineWidth = 1.5;
-          ctx.fillRect(-size / 2, -size / 2, size, size);
-          ctx.strokeRect(-size / 2, -size / 2, size, size);
-          ctx.restore();
-        }
-        requestAnimationFrame(draw);
-      }
-      requestAnimationFrame(draw);
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('castor_site_theme', next);
+      document.getElementById('themeBtn').textContent = next === 'dark' ? 'Light' : 'Dark';
     }
 
-    try {
-      const THREE = await import('https://esm.sh/three@0.170.0');
-      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight);
-
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
-      camera.position.set(0, 1.4, 7.2);
-
-      const amb = new THREE.AmbientLight(0xd8dde8, 0.55);
-      const key = new THREE.DirectionalLight(0xff9662, 2.4);
-      key.position.set(4, 6, 5);
-      const rim = new THREE.DirectionalLight(0x8bb6ff, 1.15);
-      rim.position.set(-5, 3, -4);
-      const mouseLight = new THREE.PointLight(0xe8632e, 4.5, 14);
-      mouseLight.position.set(0, 1.5, 3.5);
-      scene.add(amb, key, rim, mouseLight);
-
-      const stack = new THREE.Group();
-      scene.add(stack);
-
-      const layerSpecs = [
-        { w: 3.1, h: 0.16, d: 3.1, color: 0x15181e, edge: 0x454c58 },
-        { w: 2.75, h: 0.12, d: 2.75, color: 0x1a1f28, edge: 0xd9531e },
-        { w: 2.45, h: 0.12, d: 2.45, color: 0x141922, edge: 0x26a66e },
-        { w: 2.15, h: 0.14, d: 2.15, color: 0x1e222b, edge: 0xff8b57 }
-      ];
-
-      const slabs = [];
-      layerSpecs.forEach((spec, idx) => {
-        const g = new THREE.Group();
-        const boxGeo = new THREE.BoxGeometry(spec.w, spec.h, spec.d);
-        const mat = new THREE.MeshPhysicalMaterial({
-          color: spec.color,
-          metalness: 0.72,
-          roughness: 0.28,
-          clearcoat: 0.65,
-          clearcoatRoughness: 0.22,
-          emissive: new THREE.Color(spec.edge),
-          emissiveIntensity: 0.04
-        });
-        const mesh = new THREE.Mesh(boxGeo, mat);
-        g.add(mesh);
-
-        const edges = new THREE.EdgesGeometry(boxGeo);
-        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: spec.edge, transparent: true, opacity: 0.65 }));
-        g.add(line);
-
-        const tracePoints = [];
-        for (let t = -3; t <= 3; t++) {
-          const offset = t * (spec.w * 0.11);
-          tracePoints.push(
-            new THREE.Vector3(-spec.w * 0.42, spec.h * 0.52, offset),
-            new THREE.Vector3(spec.w * 0.42, spec.h * 0.52, offset)
-          );
-        }
-        const traceGeo = new THREE.BufferGeometry().setFromPoints(tracePoints);
-        const traceMat = new THREE.LineBasicMaterial({ color: 0xe8632e, transparent: true, opacity: 0.38 });
-        g.add(new THREE.LineSegments(traceGeo, traceMat));
-
-        if (idx === 0) {
-          const pinGeo = new THREE.BoxGeometry(0.1, 0.08, 0.24);
-          const pinMat = new THREE.MeshStandardMaterial({ color: 0xe8632e, metalness: 0.85, roughness: 0.25 });
-          for (let p = -3; p <= 3; p++) {
-            const p1 = new THREE.Mesh(pinGeo, pinMat);
-            p1.position.set(p * 0.36, -0.02, spec.d * 0.5 + 0.12);
-            const p2 = p1.clone();
-            p2.position.z = -spec.d * 0.5 - 0.12;
-            g.add(p1, p2);
-          }
-        }
-
-        stack.add(g);
-        slabs.push({ group: g, mat });
-      });
-
-      const bumpGeo = new THREE.SphereGeometry(0.032, 10, 10);
-      const bumpMat = new THREE.MeshStandardMaterial({ color: 0xff9a62, metalness: 0.9, roughness: 0.2 });
-      const bumpGrid = new THREE.Group();
-      for (let bx = -2; bx <= 2; bx++) {
-        for (let bz = -2; bz <= 2; bz++) {
-          if (Math.abs(bx) === 2 || Math.abs(bz) === 2) {
-            const sp = new THREE.Mesh(bumpGeo, bumpMat);
-            sp.position.set(bx * 0.48, 0, bz * 0.48);
-            bumpGrid.add(sp);
-          }
-        }
-      }
-      stack.add(bumpGrid);
-
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
-      let smoothScroll = 0;
-      let smoothX = 0;
-      let smoothY = 0;
-
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const t = now * 0.001;
-        const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        const targetScroll = Math.min(1, Math.max(0, window.scrollY / maxS));
-        smoothScroll += (targetScroll - smoothScroll) * 0.07;
-
-        const ptr = window.__castorPointer || { nx: 0, ny: 0 };
-        smoothX += (ptr.nx - smoothX) * 0.06;
-        smoothY += (ptr.ny - smoothY) * 0.06;
-
-        const explode = Math.sin(Math.min(1, smoothScroll * 1.45) * Math.PI);
-        const activeLayer = window.__castorActiveLayer || 0;
-
-        slabs.forEach((s, i) => {
-          const baseY = (i - 1.5) * 0.2;
-          const spreadY = (i - 1.5) * (0.2 + explode * 0.72);
-          s.group.position.y = baseY + spreadY + Math.sin(t * 1.2 + i * 0.6) * 0.025;
-          const targetEmissive = (smoothScroll > 0.12 && smoothScroll < 0.72 && i === activeLayer) ? 0.36 : 0.05;
-          s.mat.emissiveIntensity += (targetEmissive - s.mat.emissiveIntensity) * 0.08;
-        });
-
-        bumpGrid.position.y = -0.35 - explode * 0.45;
-        bumpGrid.visible = explode > 0.08;
-
-        const isWide = window.innerWidth > 920;
-        const targetPosX = isWide ? (smoothScroll > 0.1 && smoothScroll < 0.68 ? -1.45 : 1.35) : 0;
-        stack.position.x += (targetPosX - stack.position.x) * 0.06;
-        stack.position.y = Math.sin(t * 0.7) * 0.08 - (smoothScroll > 0.68 ? (smoothScroll - 0.68) * 3.5 : 0);
-
-        stack.rotation.x = 0.56 + smoothY * 0.18 + explode * 0.14;
-        stack.rotation.y = t * 0.24 + smoothScroll * Math.PI * 1.6 + smoothX * 0.35;
-
-        mouseLight.position.x = smoothX * 4.5;
-        mouseLight.position.y = smoothY * 3.5 + 1.0;
-
-        renderer.render(scene, camera);
-      }
-      requestAnimationFrame(animate);
-    } catch (err) {
-      start2DFallback();
+    const saved = localStorage.getItem('castor_site_theme');
+    if (saved === 'dark' || saved === 'light') {
+      document.documentElement.setAttribute('data-theme', saved);
+      document.getElementById('themeBtn').textContent = saved === 'dark' ? 'Light' : 'Dark';
     }
   </script>
 </body>
