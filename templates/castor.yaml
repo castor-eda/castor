@@ -1,0 +1,26 @@
+version: 1
+project: chip_top
+lock_backend:
+  type: server
+  url: http://localhost:8420
+cache:
+  dir: ~/.castor/cache
+cds_includes: []
+ips:
+  - name: pdk_base
+    repo: https://github.com/example/pdk-base.git
+    ref: v1.0.0
+    mode: readonly
+    min_state: DRC_CLEAN
+    libraries:
+      - name: pdk_devices
+        path: libs/pdk_devices
+  - name: pll_core
+    repo: https://github.com/example/ip-pll-core.git
+    ref: main
+    mode: editable
+    libraries:
+      - name: pll_analog
+        path: oa/pll_analog
+      - name: pll_tb
+        path: oa/pll_tb

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" fill="none">
+  <rect width="1200" height="300" fill="#0C0D0E"/>
+  <g stroke="#1C2026" stroke-width="1">
+    <line x1="0" y1="60" x2="1200" y2="60"/>
+    <line x1="0" y1="150" x2="1200" y2="150"/>
+    <line x1="0" y1="240" x2="1200" y2="240"/>
+    <line x1="120" y1="0" x2="120" y2="300"/>
+    <line x1="360" y1="0" x2="360" y2="300"/>
+    <line x1="840" y1="0" x2="840" y2="300"/>
+    <line x1="1080" y1="0" x2="1080" y2="300"/>
+  </g>
+  <rect x="24" y="24" width="1152" height="252" stroke="#2B313A" stroke-width="1"/>
+  <g stroke="#D9531E" stroke-width="1.5">
+    <path d="M16 24H32M24 16V32"/>
+    <path d="M1168 24H1184M1176 16V32"/>
+    <path d="M16 276H32M24 268V284"/>
+    <path d="M1168 276H1184M1176 268V284"/>
+  </g>
+  <g transform="translate(88, 78) scale(2.25)">
+    <rect x="6" y="6" width="52" height="52" rx="6" fill="#14171C" stroke="#D9531E" stroke-width="2.2"/>
+    <path d="M18 6V2M28 6V2M36 6V2M46 6V2M18 62V58M28 62V58M36 62V58M46 62V58M2 18H6M2 28H6M2 36H6M2 46H6M58 18H62M58 28H62M58 36H62M58 46H62" stroke="#D9531E" stroke-width="1.8" stroke-linecap="square"/>
+    <circle cx="22" cy="24" r="5" fill="#8C5230"/>
+    <circle cx="42" cy="24" r="5" fill="#8C5230"/>
+    <rect x="17" y="19" width="30" height="24" rx="12" fill="#A3643B"/>
+    <circle cx="26" cy="29" r="2.2" fill="#0C0D0E"/>
+    <circle cx="38" cy="29" r="2.2" fill="#0C0D0E"/>
+    <path d="M29 34L32 37L35 34Z" fill="#0C0D0E"/>
+    <rect x="28" y="38" width="3.5" height="6" rx="0.8" fill="#F5F3EE"/>
+    <rect x="32.5" y="38" width="3.5" height="6" rx="0.8" fill="#F5F3EE"/>
+    <rect x="22" y="47" width="20" height="7" rx="2" fill="#D9531E"/>
+  </g>
+  <text x="276" y="138" fill="#F5F3EE" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="6">CASTOR</text>
+  <rect x="276" y="156" width="68" height="3" fill="#D9531E"/>
+  <text x="276" y="192" fill="#9BA3B0" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18" letter-spacing="2.2">OPEN-SOURCE IC DESIGN DATA &amp; IP LIFECYCLE MANAGEMENT</text>
+  <text x="276" y="224" fill="#636C79" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" letter-spacing="1.5">GIT + LFS  //  OPENACCESS CoW CACHE  //  RELEASE FSM  //  TAPEOUT SHA-256 SEAL</text>
+  <g transform="translate(1030, 88)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">
+    <rect x="0" y="0" width="96" height="26" rx="3" fill="#14171C" stroke="#2B313A"/>
+    <text x="14" y="17" fill="#1B8A5A">v0.2.0</text>
+    <rect x="0" y="36" width="96" height="26" rx="3" fill="#14171C" stroke="#2B313A"/>
+    <text x="14" y="53" fill="#D9531E">CGO=0</text>
+    <rect x="0" y="72" width="96" height="26" rx="3" fill="#14171C" stroke="#2B313A"/>
+    <text x="14" y="89" fill="#9BA3B0">APACHE-2</text>
+  </g>
+</svg>

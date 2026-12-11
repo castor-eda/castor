@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Castor Control Plane</title>
+  <style>
+    :root {
+      --bg: #0c0d0e;
+      --bg-grid: #15181c;
+      --panel: #121417;
+      --panel-2: #181b20;
+      --border: #262b33;
+      --border-strong: #353c47;
+      --text: #f0eee9;
+      --muted: #8b93a0;
+      --copper: #d9531e;
+      --copper-dim: rgba(217, 83, 30, 0.14);
+      --emerald: #1b8a5a;
+      --emerald-dim: rgba(27, 138, 90, 0.15);
+      --amber: #c4841d;
+      --amber-dim: rgba(196, 132, 29, 0.15);
+      --crimson: #d63b3b;
+      --crimson-dim: rgba(214, 59, 59, 0.15);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    html[data-theme="light"] {
+      --bg: #f5f3ee;
+      --bg-grid: #eae6dc;
+      --panel: #fbfaf7;
+      --panel-2: #f0ede5;
+      --border: #dad5c9;
+      --border-strong: #bfb9ab;
+      --text: #141414;
+      --muted: #616773;
+      --copper: #c84614;
+      --copper-dim: rgba(200, 70, 20, 0.1);
+      --emerald: #14754b;
+      --emerald-dim: rgba(20, 117, 75, 0.1);
+      --amber: #a86b0d;
+      --amber-dim: rgba(168, 107, 13, 0.12);
+      --crimson: #c22b2b;
+      --crimson-dim: rgba(194, 43, 43, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+      background-size: 48px 48px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .fiducial {
+      position: relative;
+    }
+    .fiducial::before, .fiducial::after {
+      content: "+";
+      position: absolute;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1;
+      color: var(--copper);
+      pointer-events: none;
+    }
+    .fiducial::before { top: -5px; left: -4px; }
+    .fiducial::after { bottom: -5px; right: -4px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-title {
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      font-size: 15px;
+      text-transform: uppercase;
+    }
+    .brand-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      display: inline-block;
+    }
+    .pulse.down { background: var(--crimson); }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-wrap input {
+      width: 260px;
+      padding: 6px 32px 6px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+    .search-wrap input:focus { border-color: var(--copper); }
+    .kbd {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      background: var(--panel-2);
+    }
+    .search-wrap .kbd {
+      position: absolute;
+      right: 7px;
+      pointer-events: none;
+    }
+    .btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 11px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { border-color: var(--copper); }
+    .btn-primary {
+      background: var(--copper);
+      border-color: var(--copper);
+      color: #ffffff;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-danger {
+      color: var(--crimson);
+      border-color: var(--border);
+      background: transparent;
+      padding: 3px 8px;
+      font-size: 11px;
+    }
+    .btn-danger:hover {
+      border-color: var(--crimson);
+      background: var(--crimson-dim);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--border);
+      background: var(--panel);
+      margin-bottom: 16px;
+    }
+    @media (max-width: 800px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      padding: 14px 16px;
+      border-right: 1px solid var(--border);
+    }
+    .kpi:last-child { border-right: none; }
+    .kpi-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: var(--muted);
+      padding: 9px 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      background: var(--panel);
+      color: var(--text);
+      border-color: var(--border);
+      border-top: 2px solid var(--copper);
+      margin-bottom: -1px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .panel.active { display: block; }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: var(--panel-2);
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--panel-2); }
+
+    .target-btn {
+      background: none;
+      border: none;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+    .target-btn:hover { color: var(--copper); text-decoration: underline; }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-family: var(--mono);
+      border: 1px solid var(--border);
+      letter-spacing: 0.04em;
+    }
+    .tag-warn { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
+    .tag-ok { color: var(--emerald); border-color: var(--emerald); background: var(--emerald-dim); }
+    .tag-danger { color: var(--crimson); border-color: var(--crimson); background: var(--crimson-dim); }
+    .tag-copper { color: var(--copper); border-color: var(--copper); background: var(--copper-dim); }
+
+    .fsm-track {
+      display: inline-flex;
+      gap: 2px;
+      align-items: center;
+    }
+    .fsm-pip {
+      width: 14px;
+      height: 5px;
+      background: var(--border);
+    }
+    .fsm-pip.done { background: var(--emerald); }
+    .fsm-pip.frozen { background: var(--copper); }
+
+    .where-bar {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+      flex-wrap: wrap;
+      background: var(--panel-2);
+    }
+    .ip-pill {
+      padding: 4px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .ip-pill.active {
+      border-color: var(--copper);
+      color: var(--text);
+      background: var(--copper-dim);
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      justify-content: flex-end;
+      z-index: 50;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: 400px;
+      max-width: 100%;
+      background: var(--panel);
+      border-left: 1px solid var(--border-strong);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .drawer h3 {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .field input, .field select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 9px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .banner {
+      padding: 9px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      border: 1px solid var(--border);
+      display: none;
+      margin-bottom: 12px;
+    }
+    .banner.show { display: block; }
+    .banner.err { color: var(--crimson); border-color: var(--crimson); background: var(--crimson-dim); }
+    .banner.ok { color: var(--emerald); border-color: var(--emerald); background: var(--emerald-dim); }
+    .empty { padding: 24px 16px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar fiducial">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="6" y="6" width="52" height="52" rx="6" fill="#0C0D0E" stroke="#D9531E" stroke-width="2.5"/>
+          <path d="M18 6V2M28 6V2M36 6V2M46 6V2M18 62V58M28 62V58M36 62V58M46 62V58M2 18H6M2 28H6M2 36H6M2 46H6M58 18H62M58 28H62M58 36H62M58 46H62" stroke="#D9531E" stroke-width="2" stroke-linecap="square"/>
+          <circle cx="22" cy="24" r="5" fill="#8C5230"/>
+          <circle cx="42" cy="24" r="5" fill="#8C5230"/>
+          <rect x="17" y="19" width="30" height="24" rx="12" fill="#A3643B"/>
+          <circle cx="26" cy="29" r="2.2" fill="#0C0D0E"/>
+          <circle cx="38" cy="29" r="2.2" fill="#0C0D0E"/>
+          <path d="M29 34L32 37L35 34Z" fill="#0C0D0E"/>
+          <rect x="28" y="38" width="3.5" height="6" rx="0.8" fill="#F5F3EE"/>
+          <rect x="32.5" y="38" width="3.5" height="6" rx="0.8" fill="#F5F3EE"/>
+          <rect x="22" y="47" width="20" height="7" rx="2" fill="#D9531E"/>
+        </svg>
+        <div>
+          <div class="brand-title">Castor Control Plane</div>
+          <div class="brand-sub">
+            <span id="healthDot" class="pulse"></span>
+            <span id="healthText">online</span>
+            <span>//</span>
+            <span id="lastSync">syncing</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <div class="search-wrap">
+          <input id="filter" type="text" placeholder="Filter cellview, IP, owner...">
+          <span class="kbd">/</span>
+        </div>
+        <button class="btn" onclick="openDrawer('tokens')" title="Configure session tokens">Tokens</button>
+        <button class="btn" onclick="toggleTheme()" title="Toggle theme">Theme <span class="kbd">T</span></button>
+        <button class="btn" onclick="refresh()" title="Refresh now">Sync <span class="kbd">R</span></button>
+      </div>
+    </header>
+
+    <div id="globalBanner" class="banner"></div>
+
+    <section class="kpi-grid fiducial">
+      <div class="kpi">
+        <div class="kpi-label">Active Locks</div>
+        <div class="kpi-val" id="kpiLocks">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Catalog Releases</div>
+        <div class="kpi-val" id="kpiCatalog">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Frozen Releases</div>
+        <div class="kpi-val" id="kpiFrozen">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Tracked Projects</div>
+        <div class="kpi-val" id="kpiProjects">0</div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="locks" onclick="setTab('locks')">Active Locks <span class="kbd">1</span></button>
+      <button class="tab" data-tab="catalog" onclick="setTab('catalog')">IP Catalog &amp; FSM <span class="kbd">2</span></button>
+      <button class="tab" data-tab="where" onclick="setTab('where')">Where-Used <span class="kbd">3</span></button>
+      <button class="tab" data-tab="audit" onclick="setTab('audit')">Audit Trail <span class="kbd">4</span></button>
+    </nav>
+
+    <section id="sec-locks" class="panel active">
+      <div class="panel-head">
+        <span class="panel-title">Active CellView Locks</span>
+        <span class="brand-sub" id="locksMeta">click any target to copy path</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Target</th><th>Owner</th><th>Host</th><th>Repository</th><th>Workspace</th><th>Age</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="locksBody"></tbody>
+        </table>
+      </div>
+      <div id="locksEmpty" class="empty" style="display:none;">No active locks.</div>
+    </section>
+
+    <section id="sec-catalog" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">IP Releases &amp; Lifecycle Gates</span>
+        <button class="btn btn-primary" onclick="openDrawer('publish')">+ Publish Release</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>IP</th><th>Version</th><th>State</th><th>FSM Gate</th><th>Commit</th><th>Notes</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="catalogBody"></tbody>
+        </table>
+      </div>
+      <div id="catalogEmpty" class="empty" style="display:none;">No catalog releases registered.</div>
+    </section>
+
+    <section id="sec-where" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Dependency Graph (Where-Used)</span>
+        <span id="blastBadge" class="tag tag-copper">0 impact links</span>
+      </div>
+      <div id="ipSelector" class="where-bar"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>IP</th><th>IP Version</th><th>Consuming Project</th><th>Ref / Seal</th><th>Commit</th><th>Updated</th>
+            </tr>
+          </thead>
+          <tbody id="whereBody"></tbody>
+        </table>
+      </div>
+      <div id="whereEmpty" class="empty" style="display:none;">No dependency records found.</div>
+    </section>
+
+    <section id="sec-audit" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Immutable Audit Log</span>
+        <span class="brand-sub">latest 50 events</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th><th>Action</th><th>Target</th><th>Actor</th><th>Host</th><th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+      <div id="auditEmpty" class="empty" style="display:none;">No audit events recorded.</div>
+    </section>
+  </div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+    <div class="drawer">
+      <h3 id="drawerTitle">Settings</h3>
+      <div id="drawerBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const FSM = ['DRAFT', 'REVIEW', 'DRC_CLEAN', 'LVS_CLEAN', 'VERIFIED', 'TAPEOUT_READY', 'FROZEN'];
+    let activeTab = 'locks';
+    let selectedIP = '';
+    let state = { locks: [], releases: [], deps: [], audit: [], healthy: true };
+
+    const savedTheme = localStorage.getItem('castor_theme');
+    if (savedTheme === 'light' || savedTheme === 'dark') {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', cur);
+      localStorage.setItem('castor_theme', cur);
+    }
+
+    function setTab(name) {
+      activeTab = name;
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'sec-' + name));
+    }
+
+    function tokens() {
+      return {
+        bearer: sessionStorage.getItem('castor_bearer') || '',
+        lead: sessionStorage.getItem('castor_lead') || '',
+        admin: sessionStorage.getItem('castor_admin') || '',
+        actor: sessionStorage.getItem('castor_actor') || 'web-ui'
+      };
+    }
+
+    function authHeaders(isLead, isAdmin) {
+      const t = tokens();
+      const h = { 'Content-Type': 'application/json' };
+      if (t.bearer) h['Authorization'] = 'Bearer ' + t.bearer;
+      if (isLead && t.lead) h['X-Lead-Token'] = t.lead;
+      if ((isLead || isAdmin) && t.admin) h['X-Admin-Token'] = t.admin;
+      return h;
+    }
+
+    function showBanner(msg, ok) {
+      const b = document.getElementById('globalBanner');
+      b.textContent = msg;
+      b.className = 'banner show ' + (ok ? 'ok' : 'err');
+      setTimeout(() => { b.className = 'banner'; }, 5000);
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      })[c]);
+    }
+
+    function shortSHA(s) {
+      return s && s.length > 10 ? s.slice(0, 10) : (s || '');
+    }
+
+    function relTime(iso) {
+      if (!iso) return '';
+      const sec = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+      if (sec < 60) return sec + 's';
+      if (sec < 3600) return Math.floor(sec / 60) + 'm ' + (sec % 60) + 's';
+      if (sec < 86400) return Math.floor(sec / 3600) + 'h ' + Math.floor((sec % 3600) / 60) + 'm';
+      return Math.floor(sec / 86400) + 'd';
+    }
+
+    function copyText(txt) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(txt);
+        showBanner('Copied: ' + txt, true);
+      }
+    }
+
+    function fsmBar(currentState) {
+      const idx = FSM.indexOf(currentState);
+      return '<div class="fsm-track" title="' + esc(currentState) + '">' +
+        FSM.map((st, i) => {
+          let cls = 'fsm-pip';
+          if (i <= idx) cls += (currentState === 'FROZEN' ? ' frozen' : ' done');
+          return '<span class="' + cls + '"></span>';
+        }).join('') +
+      '</div>';
+    }
+
+    function badgeClass(actionOrState) {
+      switch (actionOrState) {
+        case 'LOCK': case 'DRAFT': case 'REVIEW': return 'tag-warn';
+        case 'UNLOCK': case 'DRC_CLEAN': case 'LVS_CLEAN': case 'VERIFIED': case 'TAPEOUT_READY': return 'tag-ok';
+        case 'FORCE_UNLOCK': return 'tag-danger';
+        case 'FROZEN': case 'PUBLISH': case 'PROMOTE': return 'tag-copper';
+        default: return '';
+      }
+    }
+
+    function renderTable(items, bodyId, emptyId, rowFn) {
+      const b = document.getElementById(bodyId);
+      const e = document.getElementById(emptyId);
+      if (!items || items.length === 0) {
+        b.innerHTML = '';
+        e.style.display = 'block';
+        return;
+      }
+      e.style.display = 'none';
+      b.innerHTML = items.map(rowFn).join('');
+    }
+
+    function render() {
+      const q = document.getElementById('filter').value.trim().toLowerCase();
+      const t = tokens();
+
+      document.getElementById('kpiLocks').textContent = state.locks.length;
+      document.getElementById('kpiCatalog').textContent = state.releases.length;
+      document.getElementById('kpiFrozen').textContent = state.releases.filter(r => r.state === 'FROZEN').length;
+      document.getElementById('kpiProjects').textContent = new Set(state.deps.map(d => d.project)).size;
+
+      const locks = state.locks.filter(l =>
+        !q || l.target.toLowerCase().includes(q) || l.owner.toLowerCase().includes(q) || l.repo.toLowerCase().includes(q)
+      );
+      renderTable(locks, 'locksBody', 'locksEmpty', l => `<tr>
+        <td><button class="target-btn" onclick="copyText('${esc(l.target)}')">${esc(l.target)}</button></td>
+        <td>${esc(l.owner)}</td>
+        <td>${esc(l.host)}</td>
+        <td>${esc(l.repo)}</td>
+        <td>${esc(l.workspace)}</td>
+        <td>${esc(relTime(l.created_at))}</td>
+        <td>${t.admin ? `<button class="btn-danger" onclick="forceUnlock('${esc(l.repo)}','${esc(l.target)}')">Force Unlock</button>` : '<span style="color:var(--muted)">--</span>'}</td>
+      </tr>`);
+
+      const releases = state.releases.filter(r =>
+        !q || r.ip_name.toLowerCase().includes(q) || r.version.toLowerCase().includes(q) || r.state.toLowerCase().includes(q)
+      );
+      renderTable(releases, 'catalogBody', 'catalogEmpty', r => {
+        const nextIdx = FSM.indexOf(r.state) + 1;
+        const canPromote = nextIdx > 0 && nextIdx < FSM.length;
+        const nextState = canPromote ? FSM[nextIdx] : '';
+        return `<tr>
+          <td>${esc(r.ip_name)}</td>
+          <td>${esc(r.version)}</td>
+          <td><span class="tag ${badgeClass(r.state)}">${esc(r.state)}</span></td>
+          <td>${fsmBar(r.state)}</td>
+          <td>${esc(shortSHA(r.commit_sha))}</td>
+          <td>${esc(r.notes)}</td>
+          <td>${canPromote ? `<button class="btn" onclick="openPromote('${esc(r.ip_name)}','${esc(r.version)}','${esc(nextState)}')">Promote</button>` : '<span class="tag tag-copper">IMMUTABLE</span>'}</td>
+        </tr>`;
+      });
+
+      const ipNames = Array.from(new Set(state.deps.map(d => d.ip_name))).sort();
+      const sel = document.getElementById('ipSelector');
+      sel.innerHTML = `<button class="ip-pill ${selectedIP === '' ? 'active' : ''}" onclick="selectedIP='';render()">All IPs</button>` +
+        ipNames.map(name => `<button class="ip-pill ${selectedIP === name ? 'active' : ''}" onclick="selectedIP='${esc(name)}';render()">${esc(name)}</button>`).join('');
+
+      const deps = state.deps.filter(d =>
+        (!selectedIP || d.ip_name === selectedIP) &&
+        (!q || d.ip_name.toLowerCase().includes(q) || d.project.toLowerCase().includes(q) || d.ip_version.toLowerCase().includes(q))
+      );
+      document.getElementById('blastBadge').textContent = deps.length + ' dependency link(s)';
+      renderTable(deps, 'whereBody', 'whereEmpty', d => `<tr>
+        <td>${esc(d.ip_name)}</td>
+        <td>${esc(d.ip_version)}</td>
+        <td>${esc(d.project)}</td>
+        <td>${esc(d.project_version)}</td>
+        <td>${esc(shortSHA(d.commit_sha))}</td>
+        <td>${esc(relTime(d.updated_at))} ago</td>
+      </tr>`);
+
+      const audit = state.audit.filter(a =>
+        !q || a.target.toLowerCase().includes(q) || a.actor.toLowerCase().includes(q) || a.action.toLowerCase().includes(q)
+      );
+      renderTable(audit, 'auditBody', 'auditEmpty', a => `<tr>
+        <td>${esc(relTime(a.timestamp))} ago</td>
+        <td><span class="tag ${badgeClass(a.action)}">${esc(a.action)}</span></td>
+        <td>${esc(a.target)}</td>
+        <td>${esc(a.actor)}</td>
+        <td>${esc(a.host)}</td>
+        <td>${esc(a.details)}</td>
+      </tr>`);
+    }
+
+    async function forceUnlock(repo, target) {
+      const t = tokens();
+      const resp = await fetch('/api/v1/locks', {
+        method: 'DELETE',
+        headers: authHeaders(false, true),
+        body: JSON.stringify({ repo, target, owner: t.actor, force: true })
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        showBanner(err.error || 'Force unlock failed', false);
+        return;
+      }
+      showBanner('Force unlocked ' + target, true);
+      refresh();
+    }
+
+    function openDrawer(mode) {
+      const b = document.getElementById('drawerBackdrop');
+      const title = document.getElementById('drawerTitle');
+      const body = document.getElementById('drawerBody');
+      const t = tokens();
+      if (mode === 'tokens') {
+        title.textContent = 'Session Credentials';
+        body.innerHTML = `
+          <div class="field"><label>Actor Username</label><input id="tkActor" value="${esc(t.actor)}"></div>
+          <div class="field"><label>API Bearer Token (optional)</label><input id="tkBearer" type="password" value="${esc(t.bearer)}"></div>
+          <div class="field"><label>Lead Token (catalog publish/promote)</label><input id="tkLead" type="password" value="${esc(t.lead)}"></div>
+          <div class="field"><label>Admin Token (force unlock)</label><input id="tkAdmin" type="password" value="${esc(t.admin)}"></div>
+          <button class="btn btn-primary" onclick="saveTokens()">Save to Session</button>
+        `;
+      } else if (mode === 'publish') {
+        title.textContent = 'Publish IP Release';
+        body.innerHTML = `
+          <div class="field"><label>IP Name</label><input id="pubIP" placeholder="pll_core"></div>
+          <div class="field"><label>Version / Tag</label><input id="pubVer" placeholder="v1.0.0"></div>
+          <div class="field"><label>Repository URL</label><input id="pubRepo" placeholder="https://github.com/org/ip-pll.git"></div>
+          <div class="field"><label>Commit SHA</label><input id="pubSHA" placeholder="abcdef123456"></div>
+          <div class="field"><label>Initial State</label>
+            <select id="pubState">${FSM.map(s => `<option value="${s}">${s}</option>`).join('')}</select>
+          </div>
+          <div class="field"><label>Notes</label><input id="pubNotes" placeholder="Initial release"></div>
+          <button class="btn btn-primary" onclick="submitPublish()">Publish Release</button>
+        `;
+      }
+      b.classList.add('open');
+    }
+
+    function openPromote(ipName, version, suggested) {
+      const b = document.getElementById('drawerBackdrop');
+      document.getElementById('drawerTitle').textContent = 'Promote ' + ipName + '@' + version;
+      document.getElementById('drawerBody').innerHTML = `
+        <div class="field"><label>Target State</label>
+          <select id="promState">${FSM.map(s => `<option value="${s}" ${s === suggested ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label>Verification Notes</label><input id="promNotes" placeholder="DRC/LVS signoff clean"></div>
+        <button class="btn btn-primary" onclick="submitPromote('${esc(ipName)}','${esc(version)}')">Promote Release</button>
+      `;
+      b.classList.add('open');
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerBackdrop').classList.remove('open');
+    }
+
+    function saveTokens() {
+      sessionStorage.setItem('castor_actor', document.getElementById('tkActor').value.trim() || 'web-ui');
+      sessionStorage.setItem('castor_bearer', document.getElementById('tkBearer').value.trim());
+      sessionStorage.setItem('castor_lead', document.getElementById('tkLead').value.trim());
+      sessionStorage.setItem('castor_admin', document.getElementById('tkAdmin').value.trim());
+      closeDrawer();
+      render();
+      refresh();
+    }
+
+    async function submitPublish() {
+      const t = tokens();
+      const payload = {
+        ip_name: document.getElementById('pubIP').value.trim(),
+        version: document.getElementById('pubVer').value.trim(),
+        repo: document.getElementById('pubRepo').value.trim(),
+        commit_sha: document.getElementById('pubSHA').value.trim(),
+        state: document.getElementById('pubState').value,
+        notes: document.getElementById('pubNotes').value.trim(),
+        actor: t.actor
+      };
+      const resp = await fetch('/api/v1/catalog/releases', {
+        method: 'POST',
+        headers: authHeaders(true, false),
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showBanner(data.error || 'Publish failed', false);
+        return;
+      }
+      closeDrawer();
+      showBanner('Published ' + payload.ip_name + '@' + payload.version, true);
+      refresh();
+    }
+
+    async function submitPromote(ipName, version) {
+      const t = tokens();
+      const payload = {
+        ip_name: ipName,
+        version: version,
+        to_state: document.getElementById('promState').value,
+        notes: document.getElementById('promNotes').value.trim(),
+        actor: t.actor
+      };
+      const resp = await fetch('/api/v1/catalog/promote', {
+        method: 'POST',
+        headers: authHeaders(true, false),
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showBanner(data.error || 'Promote failed', false);
+        return;
+      }
+      closeDrawer();
+      showBanner('Promoted ' + ipName + '@' + version + ' -> ' + payload.to_state, true);
+      refresh();
+    }
+
+    async function refresh() {
+      try {
+        const hdr = authHeaders(false, false);
+        const [hr, lr, cr, wr, ar] = await Promise.all([
+          fetch('/api/v1/health'),
+          fetch('/api/v1/locks', { headers: hdr }),
+          fetch('/api/v1/catalog', { headers: hdr }),
+          fetch('/api/v1/where-used', { headers: hdr }),
+          fetch('/api/v1/audit', { headers: hdr })
+        ]);
+        const dot = document.getElementById('healthDot');
+        const htxt = document.getElementById('healthText');
+        if (hr.ok) {
+          dot.classList.remove('down');
+          htxt.textContent = 'online';
+        } else {
+          dot.classList.add('down');
+          htxt.textContent = 'degraded';
+        }
+        if (lr.ok) state.locks = (await lr.json()).locks || [];
+        if (cr.ok) state.releases = (await cr.json()).releases || [];
+        if (wr.ok) state.deps = (await wr.json()).dependencies || [];
+        if (ar.ok) state.audit = (await ar.json()).audit || [];
+        document.getElementById('lastSync').textContent = new Date().toLocaleTimeString();
+        render();
+      } catch (e) {
+        document.getElementById('healthDot').classList.add('down');
+        document.getElementById('healthText').textContent = 'offline';
+      }
+    }
+
+    document.getElementById('filter').addEventListener('input', render);
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
+        if (e.key === 'Escape') e.target.blur();
+        return;
+      }
+      if (e.key === '/') { e.preventDefault(); document.getElementById('filter').focus(); }
+      else if (e.key === 'r' || e.key === 'R') refresh();
+      else if (e.key === 't' || e.key === 'T') toggleTheme();
+      else if (e.key === '1') setTab('locks');
+      else if (e.key === '2') setTab('catalog');
+      else if (e.key === '3') setTab('where');
+      else if (e.key === '4') setTab('audit');
+      else if (e.key === 'Escape') closeDrawer();
+    });
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>
