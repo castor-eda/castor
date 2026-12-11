@@ -44,7 +44,13 @@ Castor handles these constraints on top of plain Git repositories using two stat
 
 ## Install & Run
 
-Download the prebuilt static binaries from [Releases (1.0.0)](https://github.com/castor-eda/castor/releases/tag/1.0.0) or build from source:
+Install the latest static binaries (`castor` and `castord`) with SHA-256 verification:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/castor-eda/castor/main/install.sh | sh
+```
+
+Or download directly from [Releases (1.0.0)](https://github.com/castor-eda/castor/releases/tag/1.0.0) or build from source:
 
 ```bash
 make build
