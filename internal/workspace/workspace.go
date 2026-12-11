@@ -308,6 +308,17 @@ func (e *Engine) Update(ctx context.Context, wsDir string) (*State, error) {
 		return nil, err
 	}
 
+	newIPs := make(map[string]IPState, len(lf.IPs))
+	newSet := make(map[string]bool, len(lf.IPs))
+	for _, rip := range lf.IPs {
+		newSet[rip.Name] = true
+	}
+	for _, co := range st.Checkouts {
+		if !newSet[co.IP] {
+			return nil, fmt.Errorf("cannot remove ip %q from workspace while %s is checked out", co.IP, co.Target)
+		}
+	}
+
 	for _, rip := range lf.IPs {
 		commit, snapDir, err := cacheStore.ResolveAndFetch(ctx, rip.Repo, rip.Ref)
 		if err != nil {
@@ -340,7 +351,7 @@ func (e *Engine) Update(ctx context.Context, wsDir string) (*State, error) {
 					return nil, err
 				}
 				if curHead != commit {
-					if err := e.git.FastForwardPull(ctx, workDir, rip.Ref); err != nil {
+					if err := e.git.FastForwardPull(ctx, workDir, rip.Ref, commit); err != nil {
 						return nil, fmt.Errorf("update ip %s (checkout conflict with upstream?): %w", rip.Name, err)
 					}
 				}
@@ -357,9 +368,10 @@ func (e *Engine) Update(ctx context.Context, wsDir string) (*State, error) {
 			_ = refreshGitIndex(ctx, workDir)
 			ipSt.WorkDir = workDir
 		}
-		st.IPs[rip.Name] = ipSt
+		newIPs[rip.Name] = ipSt
 	}
 
+	st.IPs = newIPs
 	st.LockBackend = m.LockBackend
 	st.CDSIncludes = m.CDSIncludes
 	if err := manifest.SaveLockfile(filepath.Join(wsDir, "castor.lock"), lf); err != nil {
@@ -388,12 +400,20 @@ func (e *Engine) Checkout(ctx context.Context, wsDir, target string, opts Checko
 	}
 
 	var records []CheckoutRecord
+	var newlyAcquired []CheckoutRecord
 	for _, t := range targets {
+		_, alreadyHeld := st.Checkouts[t]
 		rec, err := e.checkoutSingle(ctx, wsDir, st, t, owner)
 		if err != nil {
-			return records, err
+			for i := len(newlyAcquired) - 1; i >= 0; i-- {
+				_ = e.Cancel(ctx, wsDir, newlyAcquired[i].Target, owner)
+			}
+			return nil, err
 		}
 		records = append(records, *rec)
+		if !alreadyHeld {
+			newlyAcquired = append(newlyAcquired, *rec)
+		}
 	}
 	return records, nil
 }
@@ -414,8 +434,12 @@ func (e *Engine) checkoutSingle(ctx context.Context, wsDir string, st *State, ta
 	if err != nil {
 		return nil, err
 	}
-	remoteHead, err := e.git.RemoteRefSHA(ctx, ipSt.WorkDir, ipSt.Ref)
-	if err == nil && remoteHead != localHead {
+	remoteHead, remoteErr := e.git.RemoteRefSHA(ctx, ipSt.WorkDir, ipSt.Ref)
+	if remoteErr != nil {
+		if st.LockBackend.Type != manifest.BackendLocal {
+			return nil, fmt.Errorf("check remote HEAD for ip %q: %w", ipSt.Name, remoteErr)
+		}
+	} else if remoteHead != localHead {
 		return nil, fmt.Errorf("stale workspace for ip %q (local %s, remote %s); run 'castor ws update' before checking out %s",
 			ipSt.Name, shortSHA(localHead), shortSHA(remoteHead), target)
 	}
@@ -479,6 +503,10 @@ func (e *Engine) Checkin(ctx context.Context, wsDir, target string, opts Checkin
 	ipSt := st.IPs[co.IP]
 	owner := CurrentOwner(opts.Owner)
 
+	if !opts.Force && co.Owner != owner {
+		return fmt.Errorf("%w: checkout held by %s (pass --force to override)", lock.ErrNotLockOwner, co.Owner)
+	}
+
 	absCellDir := filepath.Join(ipSt.WorkDir, filepath.FromSlash(co.RepoRelDir))
 	if !opts.Force {
 		activeLocks, err := cellview.FindActiveCdsLocks(absCellDir)
@@ -508,12 +536,14 @@ func (e *Engine) Checkin(ctx context.Context, wsDir, target string, opts Checkin
 		relPaths = append(relPaths, filepath.ToSlash(filepath.Join(co.RepoRelDir, f)))
 	}
 
-	statusOut, err := e.git.StatusPaths(ctx, ipSt.WorkDir, relPaths)
+	statusOut, err := e.git.StatusDir(ctx, ipSt.WorkDir, co.RepoRelDir)
 	if err != nil {
 		return err
 	}
+	didPullRebase := false
+	commitUpdated := false
 	if strings.TrimSpace(statusOut) != "" {
-		if err := e.git.AddPaths(ctx, ipSt.WorkDir, relPaths); err != nil {
+		if err := e.git.StageCellView(ctx, ipSt.WorkDir, co.RepoRelDir, relPaths); err != nil {
 			return err
 		}
 		if err := e.git.Commit(ctx, ipSt.WorkDir, opts.Message); err != nil {
@@ -523,6 +553,7 @@ func (e *Engine) Checkin(ctx context.Context, wsDir, target string, opts Checkin
 			if rebaseErr := e.git.PullRebase(ctx, ipSt.WorkDir, ipSt.Ref); rebaseErr != nil {
 				return fmt.Errorf("push failed (%v) and rebase failed: %w", pushErr, rebaseErr)
 			}
+			didPullRebase = true
 			if retryErr := e.git.Push(ctx, ipSt.WorkDir, ipSt.Ref); retryErr != nil {
 				return fmt.Errorf("push failed after rebase: %w", retryErr)
 			}
@@ -530,6 +561,7 @@ func (e *Engine) Checkin(ctx context.Context, wsDir, target string, opts Checkin
 		if newHead, headErr := e.git.HeadSHA(ctx, ipSt.WorkDir); headErr == nil {
 			ipSt.Commit = newHead
 			st.IPs[co.IP] = ipSt
+			commitUpdated = true
 		}
 	}
 
@@ -547,12 +579,29 @@ func (e *Engine) Checkin(ctx context.Context, wsDir, target string, opts Checkin
 		return err
 	}
 
-	if err := cache.SetDirReadOnlyFiles(absCellDir); err != nil {
-		return err
+	delete(st.Checkouts, target)
+	if didPullRebase {
+		var skip []string
+		for _, rem := range st.Checkouts {
+			if rem.IP == co.IP {
+				skip = append(skip, rem.RepoRelDir)
+			}
+		}
+		if err := cache.SetDirReadOnlyFilesSkipping(ipSt.WorkDir, skip); err != nil {
+			return err
+		}
+	} else {
+		if err := cache.SetDirReadOnlyFiles(absCellDir); err != nil {
+			return err
+		}
 	}
 	_ = refreshGitIndex(ctx, ipSt.WorkDir)
 
-	delete(st.Checkouts, target)
+	if commitUpdated {
+		if err := syncLockfileCommit(wsDir, co.IP, ipSt.Commit); err != nil {
+			return err
+		}
+	}
 	return SaveState(wsDir, st)
 }
 
@@ -665,6 +714,16 @@ func (e *Engine) Freeze(ctx context.Context, wsDir, name, ownerOverride, outPath
 		dir := ip.SnapshotDir
 		if ip.Mode == manifest.ModeEditable {
 			dir = ip.WorkDir
+			clean, dirtyOut, cleanErr := e.git.IsWorkingTreeClean(ctx, dir)
+			if cleanErr != nil {
+				return nil, "", fmt.Errorf("check clean tree for ip %s: %w", ipName, cleanErr)
+			}
+			if !clean {
+				return nil, "", fmt.Errorf("ip %q has uncommitted changes; commit or discard before freezing:\n%s", ipName, dirtyOut)
+			}
+			if activeLocks, lckErr := cellview.FindActiveCdsLocks(dir); lckErr == nil && len(activeLocks) > 0 {
+				return nil, "", fmt.Errorf("ip %q has active Virtuoso lock file %s; close cellviews before freezing", ipName, activeLocks[0].Name)
+			}
 		}
 		count, treeHash, files, err := freeze.HashDir(dir)
 		if err != nil {
@@ -968,4 +1027,19 @@ func refreshGitIndex(ctx context.Context, dir string) error {
 	cmd := exec.CommandContext(ctx, "git", "update-index", "-q", "--refresh")
 	cmd.Dir = dir
 	return cmd.Run()
+}
+
+func syncLockfileCommit(wsDir, ipName, commit string) error {
+	lockPath := filepath.Join(wsDir, "castor.lock")
+	lf, err := manifest.LoadLockfile(lockPath)
+	if err != nil {
+		return err
+	}
+	for i := range lf.IPs {
+		if lf.IPs[i].Name == ipName {
+			lf.IPs[i].Commit = commit
+		}
+	}
+	lf.GeneratedAt = time.Now().UTC()
+	return manifest.SaveLockfile(lockPath, lf)
 }

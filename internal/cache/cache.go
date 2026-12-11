@@ -231,9 +231,26 @@ func CopyOnWriteDir(dir string) error {
 }
 
 func SetDirReadOnlyFiles(dir string) error {
+	return SetDirReadOnlyFilesSkipping(dir, nil)
+}
+
+func SetDirReadOnlyFilesSkipping(dir string, skipPrefixes []string) error {
 	return filepath.WalkDir(dir, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err == nil && rel != "." {
+			relSlash := filepath.ToSlash(rel)
+			for _, prefix := range skipPrefixes {
+				p := strings.TrimSuffix(filepath.ToSlash(prefix), "/")
+				if relSlash == p || strings.HasPrefix(relSlash, p+"/") {
+					if d.IsDir() {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+			}
 		}
 		if d.IsDir() {
 			if d.Name() == ".git" {

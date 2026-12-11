@@ -13,7 +13,7 @@ import (
 	"github.com/castor-eda/castor/internal/server"
 )
 
-var version = "0.2.0"
+var version = "1.0.0"
 
 func main() {
 	addr := flag.String("addr", ":8420", "listen address")

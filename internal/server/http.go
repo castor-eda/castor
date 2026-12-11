@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,18 @@ import (
 	"github.com/castor-eda/castor/internal/catalog"
 	"github.com/castor-eda/castor/internal/lock"
 )
+
+func tokenMatches(actual, expected string) bool {
+	if expected == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(actual), []byte(expected)) == 1
+}
+
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return json.NewDecoder(r.Body).Decode(dst)
+}
 
 //go:embed ui.html
 var uiHTML []byte
@@ -51,7 +64,7 @@ func (h *Handler) withAuth(next http.HandlerFunc) http.HandlerFunc {
 		if h.cfg.Token != "" {
 			auth := strings.TrimSpace(r.Header.Get("Authorization"))
 			expected := "Bearer " + h.cfg.Token
-			if auth != expected {
+			if !tokenMatches(auth, expected) {
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 				return
 			}
@@ -65,8 +78,8 @@ func (h *Handler) withLeadAuth(next http.HandlerFunc) http.HandlerFunc {
 		if h.cfg.LeadToken != "" || h.cfg.AdminToken != "" {
 			leadHdr := r.Header.Get("X-Lead-Token")
 			adminHdr := r.Header.Get("X-Admin-Token")
-			validLead := h.cfg.LeadToken != "" && leadHdr == h.cfg.LeadToken
-			validAdmin := h.cfg.AdminToken != "" && adminHdr == h.cfg.AdminToken
+			validLead := tokenMatches(leadHdr, h.cfg.LeadToken)
+			validAdmin := tokenMatches(adminHdr, h.cfg.AdminToken)
 			if !validLead && !validAdmin {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "valid X-Lead-Token or X-Admin-Token required"})
 				return
@@ -101,7 +114,7 @@ func (h *Handler) handleListLocks(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleAcquireLock(w http.ResponseWriter, r *http.Request) {
 	var req lock.AcquireRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSONBody(w, r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
 		return
 	}
@@ -127,7 +140,7 @@ func (h *Handler) handleAcquireLock(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleReleaseLock(w http.ResponseWriter, r *http.Request) {
 	var req lock.ReleaseRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSONBody(w, r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
 		return
 	}
@@ -136,7 +149,7 @@ func (h *Handler) handleReleaseLock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Force {
-		if h.cfg.AdminToken == "" || r.Header.Get("X-Admin-Token") != h.cfg.AdminToken {
+		if !tokenMatches(r.Header.Get("X-Admin-Token"), h.cfg.AdminToken) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "valid X-Admin-Token required for force unlock"})
 			return
 		}
@@ -170,7 +183,7 @@ func (h *Handler) handleListCatalog(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handlePublishRelease(w http.ResponseWriter, r *http.Request) {
 	var req catalog.PublishRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSONBody(w, r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
 		return
 	}
@@ -195,7 +208,7 @@ func (h *Handler) handlePublishRelease(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handlePromoteRelease(w http.ResponseWriter, r *http.Request) {
 	var req catalog.PromoteRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSONBody(w, r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
 		return
 	}
@@ -222,7 +235,7 @@ func (h *Handler) handlePromoteRelease(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleRegisterDeps(w http.ResponseWriter, r *http.Request) {
 	var req catalog.RegisterDepsRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSONBody(w, r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
 		return
 	}

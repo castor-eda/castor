@@ -15,16 +15,23 @@ type ActiveLockFile struct {
 }
 
 var ignoredDirNames = map[string]bool{
-	"drcRunDir": true,
-	"lvsRunDir": true,
-	"netlist":   true,
-	"psf":       true,
-	"runObj":    true,
-	"svdb":      true,
+	"drcRunDir":  true,
+	"lvsRunDir":  true,
+	"netlist":    true,
+	"psf":        true,
+	"runObj":     true,
+	"simulation": true,
+	"svdb":       true,
 }
 
 func IsIgnoredDir(name string) bool {
-	if ignoredDirNames[name] || strings.HasSuffix(name, "_run") || strings.HasPrefix(name, ".") {
+	lower := strings.ToLower(name)
+	if ignoredDirNames[name] ||
+		strings.HasSuffix(name, "_run") ||
+		strings.HasPrefix(lower, "qrc") ||
+		strings.HasPrefix(lower, "calibre") ||
+		strings.HasPrefix(lower, "pex") ||
+		strings.HasPrefix(name, ".") {
 		return true
 	}
 	return false
@@ -35,17 +42,19 @@ func IsIgnoredFile(name string) bool {
 	switch {
 	case strings.Contains(lower, ".cdslck"):
 		return true
-	case strings.HasSuffix(lower, ".slk"):
+	case strings.HasSuffix(lower, ".slk"), strings.HasSuffix(lower, ".lck"):
+		return true
+	case strings.HasSuffix(lower, ".oa-"):
 		return true
 	case strings.HasSuffix(lower, ".log"), strings.Contains(lower, ".log."):
 		return true
 	case strings.HasPrefix(lower, "panic"):
 		return true
-	case strings.HasPrefix(lower, "cds.log"), strings.HasPrefix(lower, "ccurt.log"), strings.HasPrefix(lower, "si.log"):
+	case strings.HasPrefix(lower, "cds.log"), strings.HasPrefix(lower, "ccurt.log"), strings.HasPrefix(lower, "si.log"), strings.HasPrefix(lower, "libmanager.log"):
 		return true
 	case strings.HasPrefix(lower, "thumbnail") && (strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".jpg")):
 		return true
-	case lower == "input.scs" || lower == ".cdsenv" || lower == ".cdsinitdata":
+	case lower == "input.scs" || lower == ".cdsenv" || lower == ".cdsinitdata" || lower == ".ds_store":
 		return true
 	case strings.HasPrefix(lower, ".castor"):
 		return true
@@ -99,10 +108,14 @@ func DefaultGitIgnore() string {
 		"*.cdslck",
 		"*.cdslck.*",
 		"*.sLK",
+		"*.lck",
+		"*.oa-",
 		"*.log",
 		"*.log.*",
 		"cds.log*",
+		"CDS.log*",
 		"ccurt.log*",
+		"libManager.log*",
 		"panic*",
 		"si.log*",
 		"thumbnail*.png",
@@ -112,14 +125,20 @@ func DefaultGitIgnore() string {
 		"svdb/",
 		"psf/",
 		"runObj/",
+		"simulation/",
 		"*_run/",
 		"lvsRunDir/",
 		"drcRunDir/",
+		"qrc*/",
+		"calibre*/",
+		"pex*/",
 		".cdsenv",
 		".cdsinitData",
+		".DS_Store",
 		".castor/",
 		"cds.lib",
 		"castor.lock",
+		"castor-freeze-*.json",
 		"",
 	}, "\n")
 }
@@ -129,6 +148,7 @@ func DefaultGitAttributes() string {
 		"*.oa filter=lfs diff=lfs merge=lfs -text lockable",
 		"*.gds filter=lfs diff=lfs merge=lfs -text lockable",
 		"*.oas filter=lfs diff=lfs merge=lfs -text lockable",
+		"tech.db filter=lfs diff=lfs merge=lfs -text lockable",
 		"",
 	}, "\n")
 }

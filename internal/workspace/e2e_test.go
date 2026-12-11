@@ -333,3 +333,175 @@ func TestEndToEndMultiUserFlow(t *testing.T) {
 		t.Fatalf("pll_core missing from BOM")
 	}
 }
+
+func TestBugfixRegressions(t *testing.T) {
+	ctx := context.Background()
+	tmp := t.TempDir()
+
+	pllBare := createSeedRepo(t, tmp, "pll", map[string]string{
+		"oa/pll_analog/vco/layout/master.tag":    "-- Master.tag\nlayout.oa\n",
+		"oa/pll_analog/vco/layout/data.dm":       "dm-v1",
+		"oa/pll_analog/vco/layout/layout.oa":     "layout-v1",
+		"oa/pll_analog/vco/layout/prop.xx":       "old-prop",
+		"oa/pll_analog/vco/schematic/master.tag": "-- Master.tag\nsch.oa\n",
+		"oa/pll_analog/vco/schematic/sch.oa":     "sch-v1",
+	}, "")
+
+	store, err := server.OpenStore(filepath.Join(tmp, "castor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	srv := httptest.NewServer(server.NewHandler(store, server.Config{AdminToken: "admin-secret"}))
+	defer srv.Close()
+
+	manifestPath := filepath.Join(tmp, "castor.yaml")
+	m := &manifest.Manifest{
+		Version: 1,
+		Project: "chip_top",
+		LockBackend: manifest.LockBackendConfig{
+			Type: manifest.BackendServer,
+			URL:  srv.URL,
+		},
+		Cache: manifest.CacheConfig{Dir: filepath.Join(tmp, "cache")},
+		IPs: []manifest.IPSpec{
+			{
+				Name: "pll_core",
+				Repo: pllBare,
+				Ref:  "main",
+				Mode: manifest.ModeEditable,
+				Libraries: []manifest.LibrarySpec{
+					{Name: "pll_analog", Path: "oa/pll_analog"},
+				},
+			},
+		},
+	}
+	if err := manifest.SaveManifest(manifestPath, m); err != nil {
+		t.Fatal(err)
+	}
+
+	eng := NewEngine()
+	wsAlice := filepath.Join(tmp, "ws_alice")
+	wsBob := filepath.Join(tmp, "ws_bob")
+
+	stAlice, err := eng.Create(ctx, CreateOptions{ManifestPath: manifestPath, DestDir: wsAlice})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stBob, err := eng.Create(ctx, CreateOptions{ManifestPath: manifestPath, DestDir: wsBob})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runGitTestCmd(t, stAlice.IPs["pll_core"].WorkDir, "config", "user.name", "alice")
+	runGitTestCmd(t, stAlice.IPs["pll_core"].WorkDir, "config", "user.email", "alice@example.com")
+	runGitTestCmd(t, stBob.IPs["pll_core"].WorkDir, "config", "user.name", "bob")
+	runGitTestCmd(t, stBob.IPs["pll_core"].WorkDir, "config", "user.email", "bob@example.com")
+
+	if _, err := eng.Checkout(ctx, wsBob, "pll_analog/vco/schematic", CheckoutOptions{Owner: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	_, allErr := eng.Checkout(ctx, wsAlice, "pll_analog/vco", CheckoutOptions{AllViews: true, Owner: "alice"})
+	if !errors.Is(allErr, lock.ErrAlreadyLocked) {
+		t.Fatalf("expected all-views checkout failure when schematic held by bob, got: %v", allErr)
+	}
+	locksAfterFail, err := eng.Locks(ctx, wsAlice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, lk := range locksAfterFail {
+		if lk.Target == "pll_analog/vco/layout" {
+			t.Fatalf("expected rollback of pll_analog/vco/layout lock on partial --all-views failure")
+		}
+	}
+	aliceLayout := filepath.Join(wsAlice, "ips/pll_core/oa/pll_analog/vco/layout/layout.oa")
+	if info, _ := os.Stat(aliceLayout); info.Mode().Perm() != 0444 {
+		t.Fatalf("expected 0444 restored after --all-views rollback, got %o", info.Mode().Perm())
+	}
+
+	if err := eng.Cancel(ctx, wsBob, "pll_analog/vco/schematic", "bob"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := eng.Checkout(ctx, wsAlice, "pll_analog/vco/layout", CheckoutOptions{Owner: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	wrongOwnerErr := eng.Checkin(ctx, wsAlice, "pll_analog/vco/layout", CheckinOptions{
+		Message: "unauthorized checkin",
+		Owner:   "mallory",
+	})
+	if !errors.Is(wrongOwnerErr, lock.ErrNotLockOwner) {
+		t.Fatalf("expected ErrNotLockOwner before commit, got: %v", wrongOwnerErr)
+	}
+
+	aliceProp := filepath.Join(wsAlice, "ips/pll_core/oa/pll_analog/vco/layout/prop.xx")
+	if err := os.Remove(aliceProp); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Checkin(ctx, wsAlice, "pll_analog/vco/layout", CheckinOptions{
+		Message: "remove stale prop.xx",
+		Owner:   "alice",
+	}); err != nil {
+		t.Fatalf("alice checkin with deleted file failed: %v", err)
+	}
+
+	bomAfterAlice, err := eng.BOM(wsAlice, "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsedBOM manifest.BOM
+	if err := json.Unmarshal([]byte(bomAfterAlice), &parsedBOM); err != nil {
+		t.Fatal(err)
+	}
+	aliceHead := runGitTestCmd(t, stAlice.IPs["pll_core"].WorkDir, "rev-parse", "HEAD")
+	if parsedBOM.IPs[0].Commit != aliceHead {
+		t.Fatalf("expected BOM commit %s after alice checkin, got %s", aliceHead, parsedBOM.IPs[0].Commit)
+	}
+
+	if _, err := eng.Update(ctx, wsBob); err != nil {
+		t.Fatal(err)
+	}
+	bobProp := filepath.Join(wsBob, "ips/pll_core/oa/pll_analog/vco/layout/prop.xx")
+	if _, statErr := os.Stat(bobProp); !os.IsNotExist(statErr) {
+		t.Fatalf("expected prop.xx deletion propagated to bob after update")
+	}
+
+	if _, err := eng.Checkout(ctx, wsAlice, "pll_analog/vco/layout", CheckoutOptions{Owner: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(aliceLayout, []byte("alice-concurrent-edit"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := eng.Checkout(ctx, wsBob, "pll_analog/vco/schematic", CheckoutOptions{Owner: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	bobSch := filepath.Join(wsBob, "ips/pll_core/oa/pll_analog/vco/schematic/sch.oa")
+	if err := os.WriteFile(bobSch, []byte("sch-v2-by-bob"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Checkin(ctx, wsBob, "pll_analog/vco/schematic", CheckinOptions{
+		Message: "bob updates schematic",
+		Owner:   "bob",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := eng.Checkout(ctx, wsAlice, "pll_analog/vco/schematic", CheckoutOptions{Owner: "alice"}); err == nil {
+		t.Fatalf("expected stale schematic checkout to fail before update")
+	}
+	if err := eng.Checkin(ctx, wsAlice, "pll_analog/vco/layout", CheckinOptions{
+		Message: "alice concurrent checkin with autostash",
+		Owner:   "alice",
+	}); err != nil {
+		t.Fatalf("concurrent checkin with pull --rebase --autostash failed: %v", err)
+	}
+	if info, _ := os.Stat(filepath.Join(wsAlice, "ips/pll_core/oa/pll_analog/vco/schematic/sch.oa")); info.Mode().Perm() != 0444 {
+		t.Fatalf("expected 0444 on pulled schematic after rebase checkin, got %o", info.Mode().Perm())
+	}
+
+	_ = os.Chmod(aliceLayout, 0644)
+	_ = os.WriteFile(aliceLayout, []byte("uncommitted-dirty-file"), 0644)
+	if _, _, freezeErr := eng.Freeze(ctx, wsAlice, "dirty-rc1", "lead", ""); freezeErr == nil || !strings.Contains(freezeErr.Error(), "uncommitted changes") {
+		t.Fatalf("expected Freeze to reject uncommitted dirty tree, got: %v", freezeErr)
+	}
+}

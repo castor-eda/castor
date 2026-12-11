@@ -8,13 +8,18 @@ procedure(csShellQuote(str)
 )
 
 procedure(csRunCLI(argsList)
-    let((cmd cid outLine output status)
+    let((cmd cid chunk output status)
         cmd = strcat("castor --json " buildString(mapcar('csShellQuote argsList) " "))
         cid = ipcBeginProcess(cmd)
-        ipcWaitForProcess(cid)
         output = ""
-        while(outLine = ipcReadProcess(cid 2)
-            output = strcat(output outLine)
+        while(ipcIsAliveProcess(cid)
+            when(chunk = ipcReadProcess(cid 1)
+                output = strcat(output chunk)
+            )
+        )
+        ipcWaitForProcess(cid)
+        while(chunk = ipcReadProcess(cid 1)
+            output = strcat(output chunk)
         )
         status = ipcGetExitStatus(cid)
         list(status output)
@@ -84,17 +89,26 @@ procedure(csCheckout(lib cell view)
 )
 
 procedure(csCheckin(lib cell view)
-    let((target confirm res status output errMsg)
+    let((target msgField form ok msg res status output errMsg)
         target = sprintf(nil "%s/%s/%s" lib cell view)
-        confirm = hiDisplayAppDBox(
-            ?name 'csCommitConfirmBox
-            ?dboxBanner strcat("Check In " target)
-            ?dboxText "Confirm checkin with default message (or use 'castor ci -m' for custom note)?"
-            ?dialogType 'question
+        msgField = hiCreateStringField(
+            ?name 'csCommitMsg
+            ?prompt "Commit message"
+            ?value sprintf(nil "Update %s" target)
+        )
+        form = hiCreateAppForm(
+            ?name 'csCheckinForm
+            ?formTitle sprintf(nil "Check In %s" target)
+            ?fields list(msgField)
             ?buttonLayout 'OKCancel
         )
-        when(confirm
-            res = csRunCLI(list("ci" target "-m" strcat("Update " target)))
+        ok = hiDisplayForm(form)
+        when(ok
+            msg = form->csCommitMsg->value
+            when(or(!msg equal(msg ""))
+                msg = sprintf(nil "Update %s" target)
+            )
+            res = csRunCLI(list("ci" target "-m" msg))
             status = car(res)
             output = cadr(res)
             if(status == 0 then

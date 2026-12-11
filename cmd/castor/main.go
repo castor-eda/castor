@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var version = "0.2.0"
+var version = "1.0.0"
 
 type jsonEnvelope struct {
 	OK    bool   `json:"ok"`

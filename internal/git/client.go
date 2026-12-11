@@ -238,28 +238,43 @@ func (c *Client) CheckoutRef(ctx context.Context, repoDir, ref string) error {
 	return err
 }
 
-func (c *Client) FastForwardPull(ctx context.Context, repoDir, branch string) error {
-	_, err := c.run(ctx, repoDir, "pull", "--ff-only", "origin", branch)
+func (c *Client) FastForwardPull(ctx context.Context, repoDir, ref, commitSHA string) error {
+	if _, err := c.run(ctx, repoDir, "show-ref", "--verify", "--quiet", "refs/remotes/origin/"+ref); err == nil {
+		_, err := c.run(ctx, repoDir, "pull", "--ff-only", "origin", ref)
+		return err
+	}
+	_, err := c.run(ctx, repoDir, "checkout", commitSHA)
 	return err
 }
 
 func (c *Client) PullRebase(ctx context.Context, repoDir, branch string) error {
-	_, err := c.run(ctx, repoDir, "pull", "--rebase", "origin", branch)
+	_, err := c.run(ctx, repoDir, "pull", "--rebase", "--autostash", "origin", branch)
 	return err
 }
 
-func (c *Client) AddPaths(ctx context.Context, repoDir string, paths []string) error {
-	if len(paths) == 0 {
+func (c *Client) StageCellView(ctx context.Context, repoDir, relDir string, trackedFiles []string) error {
+	if _, err := c.run(ctx, repoDir, "add", "-u", "--", relDir); err != nil {
+		return err
+	}
+	if len(trackedFiles) == 0 {
 		return nil
 	}
-	args := append([]string{"add", "--"}, paths...)
+	args := append([]string{"add", "--"}, trackedFiles...)
 	_, err := c.run(ctx, repoDir, args...)
 	return err
 }
 
-func (c *Client) StatusPaths(ctx context.Context, repoDir string, paths []string) (string, error) {
-	args := append([]string{"status", "--porcelain", "--"}, paths...)
-	return c.run(ctx, repoDir, args...)
+func (c *Client) StatusDir(ctx context.Context, repoDir, relDir string) (string, error) {
+	return c.run(ctx, repoDir, "status", "--porcelain", "--", relDir)
+}
+
+func (c *Client) IsWorkingTreeClean(ctx context.Context, repoDir string) (bool, string, error) {
+	out, err := c.run(ctx, repoDir, "status", "--porcelain")
+	if err != nil {
+		return false, "", err
+	}
+	trimmed := strings.TrimSpace(out)
+	return trimmed == "", trimmed, nil
 }
 
 func (c *Client) Commit(ctx context.Context, repoDir, message string) error {

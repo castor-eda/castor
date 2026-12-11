@@ -10,10 +10,10 @@
 
 ## Storage & Backup
 
-`castord` stores all state in a single SQLite database (`--db`, WAL mode enabled). Back up safely using SQLite online backup:
+`castord` stores all state in a single SQLite database (`--db`, WAL mode enabled). Always place `castor.db` on local block storage or SSD (never on NFS or EFS, where POSIX file locking and WAL shared-memory files can corrupt under concurrent load). Back up safely using SQLite online backup:
 
 ```bash
-sqlite3 castor.db ".backup castor-backup.db"
+sqlite3 /var/lib/castor/castor.db ".backup castor-backup.db"
 ```
 
 ## Shared Cache Permissions
