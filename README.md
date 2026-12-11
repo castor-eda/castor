@@ -23,7 +23,7 @@
     <a href="docs/designer-guide.md">Designer Guide</a> ·
     <a href="docs/lead-guide.md">Lead &amp; Catalog Guide</a> ·
     <a href="integrations/virtuoso/README.md">Virtuoso SKILL</a> ·
-    <a href="site/index.html">Showcase Page</a>
+    <a href="https://castor-eda.github.io/castor/">Showcase Page</a>
   </p>
 </div>
 
