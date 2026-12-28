@@ -48,13 +48,68 @@ type IPSpec struct {
 	Libraries   []LibrarySpec `yaml:"libraries" json:"libraries"`
 }
 
+type ConfigOverride struct {
+	Ref      string `yaml:"ref,omitempty" json:"ref,omitempty"`
+	Mode     string `yaml:"mode,omitempty" json:"mode,omitempty"`
+	MinState string `yaml:"min_state,omitempty" json:"min_state,omitempty"`
+}
+
+type ConfigProfile struct {
+	Description string                    `yaml:"description,omitempty" json:"description,omitempty"`
+	Overrides   map[string]ConfigOverride `yaml:"overrides" json:"overrides"`
+}
+
 type Manifest struct {
-	Version     int               `yaml:"version" json:"version"`
-	Project     string            `yaml:"project" json:"project"`
-	LockBackend LockBackendConfig `yaml:"lock_backend" json:"lock_backend"`
-	Cache       CacheConfig       `yaml:"cache,omitempty" json:"cache,omitempty"`
-	CDSIncludes []string          `yaml:"cds_includes,omitempty" json:"cds_includes,omitempty"`
-	IPs         []IPSpec          `yaml:"ips" json:"ips"`
+	Version     int                      `yaml:"version" json:"version"`
+	Project     string                   `yaml:"project" json:"project"`
+	ActiveConfig string                  `yaml:"active_config,omitempty" json:"active_config,omitempty"`
+	LockBackend LockBackendConfig        `yaml:"lock_backend" json:"lock_backend"`
+	Cache       CacheConfig              `yaml:"cache,omitempty" json:"cache,omitempty"`
+	CDSIncludes []string                 `yaml:"cds_includes,omitempty" json:"cds_includes,omitempty"`
+	IPs         []IPSpec                 `yaml:"ips" json:"ips"`
+	Configs     map[string]ConfigProfile `yaml:"configs,omitempty" json:"configs,omitempty"`
+}
+
+func (m *Manifest) ConfigNames() []string {
+	names := make([]string, 0, len(m.Configs))
+	for k := range m.Configs {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
+}
+
+func (m *Manifest) ApplyConfig(name string) (*Manifest, error) {
+	if strings.TrimSpace(name) == "" {
+		return m, nil
+	}
+	prof, ok := m.Configs[name]
+	if !ok {
+		return nil, fmt.Errorf("unknown configuration %q (available: %s)", name, strings.Join(m.ConfigNames(), ", "))
+	}
+	out := *m
+	out.ActiveConfig = name
+	out.IPs = make([]IPSpec, len(m.IPs))
+	copy(out.IPs, m.IPs)
+	for i := range out.IPs {
+		ov, has := prof.Overrides[out.IPs[i].Name]
+		if !has {
+			continue
+		}
+		if ov.Ref != "" {
+			out.IPs[i].Ref = ov.Ref
+		}
+		if ov.Mode != "" {
+			out.IPs[i].Mode = ov.Mode
+		}
+		if ov.MinState != "" {
+			out.IPs[i].MinState = ov.MinState
+		}
+	}
+	if err := out.Validate(); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 type ResolvedIP struct {

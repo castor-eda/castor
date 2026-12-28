@@ -35,6 +35,7 @@ type Config struct {
 	Token      string
 	LeadToken  string
 	AdminToken string
+	ACL        *ACLPolicy
 }
 
 type Handler struct {
@@ -134,6 +135,10 @@ func (h *Handler) handleAcquireLock(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "repo, target, and owner are required"})
 		return
 	}
+	if ok, reason := h.cfg.ACL.Allowed(req.Owner, "lock", req.Target); !ok {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": reason})
+		return
+	}
 	lk, err := h.store.Acquire(r.Context(), req)
 	if err != nil {
 		var conflict *lock.LockConflictError
@@ -163,6 +168,10 @@ func (h *Handler) handleRenewLock(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "repo, target, owner, and positive ttl_seconds are required"})
 		return
 	}
+	if ok, reason := h.cfg.ACL.Allowed(req.Owner, "renew", req.Target); !ok {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": reason})
+		return
+	}
 	lk, err := h.store.Renew(r.Context(), req)
 	if err != nil {
 		switch {
@@ -189,11 +198,18 @@ func (h *Handler) handleReleaseLock(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "repo, target, and owner are required"})
 		return
 	}
+	if ok, reason := h.cfg.ACL.Allowed(req.Owner, "lock", req.Target); !ok {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": reason})
+		return
+	}
 	if req.Force {
 		if !tokenMatches(r.Header.Get("X-Admin-Token"), h.cfg.AdminToken) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "valid X-Admin-Token required for force unlock"})
 			return
 		}
+	} else if ok, reason := h.cfg.ACL.Allowed(req.Owner, "unlock", req.Target); !ok {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": reason})
+		return
 	}
 	if err := h.store.Release(r.Context(), req); err != nil {
 		switch {

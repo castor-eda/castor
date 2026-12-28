@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Castor Local Workspace</title>
+  <style>
+    :root {
+      --bg: #f6f6f4; --panel: #ffffff; --panel-2: #efefec; --border: #dfdfd9;
+      --ink: #0d0d0f; --muted: #5a5a63; --ok: #157347; --err: #b42318;
+      --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 24px 48px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 18px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 16px; }
+    .sub { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .btn { background: var(--panel); border: 1px solid var(--border); border-radius: 5px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+    .btn:hover { border-color: var(--ink); }
+    .btn-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+    .card-head { padding: 12px 16px; border-bottom: 1px solid var(--border); font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; align-items: center; }
+    input { padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px; font-family: var(--mono); font-size: 12.5px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12.5px; }
+    th { font-family: var(--sans); font-size: 12px; color: var(--muted); background: var(--panel-2); }
+    .msg { padding: 10px 14px; font-family: var(--mono); font-size: 12px; display: none; margin-bottom: 12px; border-radius: 6px; border: 1px solid var(--border); }
+    .msg.show { display: block; }
+    .msg.ok { color: var(--ok); background: rgba(21,115,71,0.08); border-color: var(--ok); }
+    .msg.err { color: var(--err); background: rgba(180,35,24,0.08); border-color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="projTitle">Castor workspace</h1>
+        <div class="sub" id="wsPath">loading...</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="refresh()">Refresh</button>
+      </div>
+    </header>
+    <div id="msg" class="msg"></div>
+
+    <div class="card">
+      <div class="card-head"><span>Check out cellview</span></div>
+      <div class="row">
+        <input id="coTarget" placeholder="lib/cell/view (e.g. pll_analog/vco/layout)" style="flex:1;min-width:240px;">
+        <input id="coTTL" placeholder="TTL (e.g. 8h)" style="width:120px;">
+        <button class="btn btn-dark" onclick="doCheckout()">Check out</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>Local checkouts</span></div>
+      <table>
+        <thead><tr><th>Target</th><th>IP</th><th>Owner</th><th>Actions</th></tr></thead>
+        <tbody id="coBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>Workspace IPs</span></div>
+      <table>
+        <thead><tr><th>IP</th><th>Mode</th><th>Ref</th><th>Commit</th></tr></thead>
+        <tbody id="ipBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card" id="cdsCard" style="display:none;">
+      <div class="card-head"><span>Active OpenAccess .cdslck warnings</span></div>
+      <div class="row" id="cdsList" style="flex-direction:column;align-items:flex-start;font-family:var(--mono);font-size:12px;"></div>
+    </div>
+  </div>
+  <script>
+    function showMsg(text, ok) {
+      const el = document.getElementById('msg');
+      el.textContent = text;
+      el.className = 'msg show ' + (ok ? 'ok' : 'err');
+    }
+    async function refresh() {
+      const r = await fetch('/api/status');
+      const d = await r.json();
+      if (!r.ok) { showMsg(d.error || 'failed to load status', false); return; }
+      document.getElementById('projTitle').textContent = 'Castor workspace: ' + d.project;
+      document.getElementById('wsPath').textContent = d.workspace;
+      document.getElementById('ipBody').innerHTML = (d.ips || []).map(ip =>
+        '<tr><td>' + ip.name + '</td><td>' + ip.mode + '</td><td>' + ip.ref + '</td><td>' + (ip.commit || '').slice(0, 10) + '</td></tr>'
+      ).join('') || '<tr><td colspan="4">No IPs</td></tr>';
+      document.getElementById('coBody').innerHTML = (d.checkouts || []).map(c =>
+        '<tr><td>' + c.target + '</td><td>' + c.ip + '</td><td>' + c.owner + '</td><td>' +
+        '<button class="btn btn-dark" onclick="doCheckin(\'' + c.target + '\')">Check in</button> ' +
+        '<button class="btn" onclick="doCancel(\'' + c.target + '\')">Cancel</button></td></tr>'
+      ).join('') || '<tr><td colspan="4">No active local checkouts.</td></tr>';
+      const cds = d.active_cdslck_files || [];
+      document.getElementById('cdsCard').style.display = cds.length ? 'block' : 'none';
+      document.getElementById('cdsList').innerHTML = cds.map(f => '<div>' + f + '</div>').join('');
+    }
+    async function doCheckout() {
+      const target = document.getElementById('coTarget').value.trim();
+      const ttl = document.getElementById('coTTL').value.trim();
+      if (!target) return;
+      const r = await fetch('/api/checkout', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ target, ttl }) });
+      const d = await r.json();
+      showMsg(r.ok ? 'Checked out ' + target : (d.error || 'checkout failed'), r.ok);
+      refresh();
+    }
+    async function doCheckin(target) {
+      const message = prompt('Commit message for ' + target + ':');
+      if (!message) return;
+      const r = await fetch('/api/checkin', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ target, message }) });
+      const d = await r.json();
+      showMsg(r.ok ? 'Checked in ' + target : (d.error || 'checkin failed'), r.ok);
+      refresh();
+    }
+    async function doCancel(target) {
+      if (!confirm('Discard local edits and release lock on ' + target + '?')) return;
+      const r = await fetch('/api/cancel', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ target }) });
+      const d = await r.json();
+      showMsg(r.ok ? 'Canceled ' + target : (d.error || 'cancel failed'), r.ok);
+      refresh();
+    }
+    refresh();
+  </script>
+</body>
+</html>

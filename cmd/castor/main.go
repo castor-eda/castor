@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -12,11 +14,12 @@ import (
 	"github.com/castor-eda/castor/internal/catalog"
 	"github.com/castor-eda/castor/internal/git"
 	"github.com/castor-eda/castor/internal/lock"
+	"github.com/castor-eda/castor/internal/manifest"
 	"github.com/castor-eda/castor/internal/workspace"
 	"github.com/spf13/cobra"
 )
 
-var version = "2.0.0"
+var version = "3.0.0"
 
 type jsonEnvelope struct {
 	OK    bool   `json:"ok"`
@@ -59,6 +62,8 @@ func main() {
 		cmdRelease(cfg, eng),
 		cmdBOM(cfg, eng),
 		cmdCache(cfg),
+		cmdConfig(cfg, eng),
+		cmdUI(cfg, eng),
 		cmdDoctor(cfg, eng),
 		cmdVersion(cfg),
 	)
@@ -391,6 +396,98 @@ func cmdCache(cfg *appConfig) *cobra.Command {
 	gcCmd.Flags().BoolVar(&dryRun, "dry-run", false, "report snapshots that would be removed without deleting")
 	gcCmd.Flags().StringVar(&cacheDir, "cache-dir", "", "override cache directory (defaults to CASTOR_CACHE_DIR or ~/.castor/cache)")
 	cmd.AddCommand(gcCmd)
+	return cmd
+}
+
+func cmdConfig(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "config",
+		Short: "List or switch named chip configurations in castor.yaml",
+	}
+	listCmd := &cobra.Command{
+		Use:   "list",
+		Short: "List named configuration profiles in castor.yaml",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			wsDir, err := resolveWS(cfg)
+			if err != nil {
+				return err
+			}
+			m, err := manifest.LoadManifest(filepath.Join(wsDir, "castor.yaml"))
+			if err != nil {
+				return err
+			}
+			names := m.ConfigNames()
+			if cfg.jsonOut {
+				printJSON(jsonEnvelope{OK: true, Data: map[string]any{"active": m.ActiveConfig, "configs": m.Configs}})
+				return nil
+			}
+			if len(names) == 0 {
+				fmt.Println("No named configurations defined in castor.yaml.")
+				return nil
+			}
+			for _, name := range names {
+				mark := " "
+				if name == m.ActiveConfig {
+					mark = "*"
+				}
+				fmt.Printf("%s %s\t%s\n", mark, name, m.Configs[name].Description)
+			}
+			return nil
+		},
+	}
+	switchCmd := &cobra.Command{
+		Use:   "switch <config-name>",
+		Short: "Apply a named configuration override and update the workspace",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			wsDir, err := resolveWS(cfg)
+			if err != nil {
+				return err
+			}
+			manifestPath := filepath.Join(wsDir, "castor.yaml")
+			m, err := manifest.LoadManifest(manifestPath)
+			if err != nil {
+				return err
+			}
+			applied, err := m.ApplyConfig(args[0])
+			if err != nil {
+				return err
+			}
+			if err := manifest.SaveManifest(manifestPath, applied); err != nil {
+				return err
+			}
+			st, err := eng.Update(c.Context(), wsDir)
+			if err != nil {
+				return err
+			}
+			succeed(cfg, st, fmt.Sprintf("Switched workspace %s to configuration %q", st.Project, args[0]))
+			return nil
+		},
+	}
+	cmd.AddCommand(listCmd, switchCmd)
+	return cmd
+}
+
+func cmdUI(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
+	var addr string
+	cmd := &cobra.Command{
+		Use:   "ui",
+		Short: "Launch the local designer workspace web GUI",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			wsDir, err := resolveWS(cfg)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("Castor local workspace UI listening on http://%s (workspace=%s)\n", addr, wsDir)
+			srv := &http.Server{
+				Addr:              addr,
+				Handler:           eng.NewLocalUIHandler(wsDir, cfg.owner),
+				ReadHeaderTimeout: 10 * time.Second,
+			}
+			return srv.ListenAndServe()
+		},
+	}
+	cmd.Flags().StringVar(&addr, "addr", "127.0.0.1:8421", "local listen address")
 	return cmd
 }
 
