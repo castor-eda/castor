@@ -29,7 +29,19 @@ type AuditEntry struct {
 }
 
 type Store struct {
-	db *sql.DB
+	db         *sql.DB
+	defaultTTL time.Duration
+}
+
+type StoreStats struct {
+	ActiveLocks     int
+	StaleLocks      int
+	TrackedProjects int
+	ReleasesByState map[string]int
+}
+
+func (s *Store) SetDefaultLockTTL(d time.Duration) {
+	s.defaultTTL = d
 }
 
 func OpenStore(dbPath string) (*Store, error) {
@@ -89,6 +101,7 @@ CREATE TABLE IF NOT EXISTS project_deps (
 		_ = db.Close()
 		return nil, err
 	}
+	_, _ = db.Exec(`ALTER TABLE locks ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''`)
 	return &Store{db: db}, nil
 }
 
@@ -103,19 +116,44 @@ func (s *Store) Acquire(ctx context.Context, req lock.AcquireRequest) (lock.Lock
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	now := time.Now().UTC()
+
 	existing, err := scanLockRow(tx.QueryRowContext(
 		ctx,
-		`SELECT id, repo, target, anchor, owner, host, workspace, created_at FROM locks WHERE repo = ? AND target = ?`,
+		`SELECT id, repo, target, anchor, owner, host, workspace, created_at, expires_at FROM locks WHERE repo = ? AND target = ?`,
 		req.Repo, req.Target,
 	))
 	if err == nil {
-		return lock.Lock{}, &lock.LockConflictError{Existing: existing}
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
+		if existing.ExpiresAt != nil && !existing.ExpiresAt.After(now) {
+			if _, delErr := tx.ExecContext(ctx, `DELETE FROM locks WHERE id = ?`, existing.ID); delErr != nil {
+				return lock.Lock{}, delErr
+			}
+			if _, audErr := tx.ExecContext(
+				ctx,
+				`INSERT INTO audit_log (action, repo, target, actor, host, details, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				"EXPIRE_UNLOCK", existing.Repo, existing.Target, "castord", existing.Host, "previous_owner="+existing.Owner, now.Format(time.RFC3339Nano),
+			); audErr != nil {
+				return lock.Lock{}, audErr
+			}
+		} else {
+			return lock.Lock{}, &lock.LockConflictError{Existing: existing}
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
 		return lock.Lock{}, err
 	}
 
-	now := time.Now().UTC()
+	var expiresAt *time.Time
+	var expiresStr string
+	ttl := time.Duration(req.TTLSeconds) * time.Second
+	if ttl <= 0 && s.defaultTTL > 0 {
+		ttl = s.defaultTTL
+	}
+	if ttl > 0 {
+		t := now.Add(ttl)
+		expiresAt = &t
+		expiresStr = t.Format(time.RFC3339Nano)
+	}
+
 	lk := lock.Lock{
 		ID:        newID(),
 		Repo:      req.Repo,
@@ -125,12 +163,13 @@ func (s *Store) Acquire(ctx context.Context, req lock.AcquireRequest) (lock.Lock
 		Host:      req.Host,
 		Workspace: req.Workspace,
 		CreatedAt: now,
+		ExpiresAt: expiresAt,
 	}
 
 	if _, err := tx.ExecContext(
 		ctx,
-		`INSERT INTO locks (id, repo, target, anchor, owner, host, workspace, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		lk.ID, lk.Repo, lk.Target, lk.Anchor, lk.Owner, lk.Host, lk.Workspace, now.Format(time.RFC3339Nano),
+		`INSERT INTO locks (id, repo, target, anchor, owner, host, workspace, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		lk.ID, lk.Repo, lk.Target, lk.Anchor, lk.Owner, lk.Host, lk.Workspace, now.Format(time.RFC3339Nano), expiresStr,
 	); err != nil {
 		return lock.Lock{}, err
 	}
@@ -158,7 +197,7 @@ func (s *Store) Release(ctx context.Context, req lock.ReleaseRequest) error {
 
 	existing, err := scanLockRow(tx.QueryRowContext(
 		ctx,
-		`SELECT id, repo, target, anchor, owner, host, workspace, created_at FROM locks WHERE repo = ? AND target = ?`,
+		`SELECT id, repo, target, anchor, owner, host, workspace, created_at, expires_at FROM locks WHERE repo = ? AND target = ?`,
 		req.Repo, req.Target,
 	))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -194,8 +233,127 @@ func (s *Store) Release(ctx context.Context, req lock.ReleaseRequest) error {
 	return tx.Commit()
 }
 
+func (s *Store) Renew(ctx context.Context, req lock.RenewRequest) (lock.Lock, error) {
+	if req.TTLSeconds <= 0 {
+		return lock.Lock{}, errors.New("ttl_seconds must be positive")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return lock.Lock{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	existing, err := scanLockRow(tx.QueryRowContext(
+		ctx,
+		`SELECT id, repo, target, anchor, owner, host, workspace, created_at, expires_at FROM locks WHERE repo = ? AND target = ?`,
+		req.Repo, req.Target,
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return lock.Lock{}, lock.ErrLockNotFound
+	}
+	if err != nil {
+		return lock.Lock{}, err
+	}
+	if existing.Owner != req.Owner {
+		return lock.Lock{}, fmt.Errorf("%w: held by %s", lock.ErrNotLockOwner, existing.Owner)
+	}
+
+	now := time.Now().UTC()
+	exp := now.Add(time.Duration(req.TTLSeconds) * time.Second)
+	if _, err := tx.ExecContext(ctx, `UPDATE locks SET expires_at = ? WHERE id = ?`, exp.Format(time.RFC3339Nano), existing.ID); err != nil {
+		return lock.Lock{}, err
+	}
+	if _, err := tx.ExecContext(
+		ctx,
+		`INSERT INTO audit_log (action, repo, target, actor, host, details, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		"RENEW", existing.Repo, existing.Target, req.Owner, existing.Host, fmt.Sprintf("ttl=%ds", req.TTLSeconds), now.Format(time.RFC3339Nano),
+	); err != nil {
+		return lock.Lock{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return lock.Lock{}, err
+	}
+	existing.ExpiresAt = &exp
+	return existing, nil
+}
+
+func (s *Store) PurgeExpired(ctx context.Context) (int64, error) {
+	now := time.Now().UTC()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, `SELECT id, repo, target, anchor, owner, host, workspace, created_at, expires_at FROM locks WHERE expires_at != ''`)
+	if err != nil {
+		return 0, err
+	}
+	var expired []lock.Lock
+	for rows.Next() {
+		lk, err := scanLockRow(rows)
+		if err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if lk.ExpiresAt != nil && !lk.ExpiresAt.After(now) {
+			expired = append(expired, lk)
+		}
+	}
+	rows.Close()
+
+	for _, lk := range expired {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE id = ?`, lk.ID); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(
+			ctx,
+			`INSERT INTO audit_log (action, repo, target, actor, host, details, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			"EXPIRE_UNLOCK", lk.Repo, lk.Target, "castord", lk.Host, "previous_owner="+lk.Owner, now.Format(time.RFC3339Nano),
+		); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return int64(len(expired)), nil
+}
+
+func (s *Store) Stats(ctx context.Context) (StoreStats, error) {
+	st := StoreStats{ReleasesByState: make(map[string]int)}
+	locks, err := s.List(ctx, "")
+	if err != nil {
+		return st, err
+	}
+	now := time.Now().UTC()
+	st.ActiveLocks = len(locks)
+	for _, lk := range locks {
+		if now.Sub(lk.CreatedAt) > 24*time.Hour {
+			st.StaleLocks++
+		}
+	}
+
+	rows, err := s.db.QueryContext(ctx, `SELECT state, COUNT(*) FROM ip_releases GROUP BY state`)
+	if err != nil {
+		return st, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var state string
+		var cnt int
+		if err := rows.Scan(&state, &cnt); err != nil {
+			return st, err
+		}
+		st.ReleasesByState[state] = cnt
+	}
+	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT project) FROM project_deps`).Scan(&st.TrackedProjects)
+	return st, rows.Err()
+}
+
 func (s *Store) List(ctx context.Context, repo string) ([]lock.Lock, error) {
-	query := `SELECT id, repo, target, anchor, owner, host, workspace, created_at FROM locks`
+	_, _ = s.PurgeExpired(ctx)
+	query := `SELECT id, repo, target, anchor, owner, host, workspace, created_at, expires_at FROM locks`
 	var args []any
 	if repo != "" {
 		query += ` WHERE repo = ?`
@@ -476,11 +634,16 @@ type rowScanner interface {
 
 func scanLockRow(r rowScanner) (lock.Lock, error) {
 	var lk lock.Lock
-	var createdStr string
-	if err := r.Scan(&lk.ID, &lk.Repo, &lk.Target, &lk.Anchor, &lk.Owner, &lk.Host, &lk.Workspace, &createdStr); err != nil {
+	var createdStr, expiresStr string
+	if err := r.Scan(&lk.ID, &lk.Repo, &lk.Target, &lk.Anchor, &lk.Owner, &lk.Host, &lk.Workspace, &createdStr, &expiresStr); err != nil {
 		return lock.Lock{}, err
 	}
 	lk.CreatedAt, _ = time.Parse(time.RFC3339Nano, createdStr)
+	if expiresStr != "" {
+		if t, err := time.Parse(time.RFC3339Nano, expiresStr); err == nil {
+			lk.ExpiresAt = &t
+		}
+	}
 	return lk, nil
 }
 

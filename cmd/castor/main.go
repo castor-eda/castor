@@ -6,13 +6,17 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
+	"github.com/castor-eda/castor/internal/cache"
 	"github.com/castor-eda/castor/internal/catalog"
+	"github.com/castor-eda/castor/internal/git"
+	"github.com/castor-eda/castor/internal/lock"
 	"github.com/castor-eda/castor/internal/workspace"
 	"github.com/spf13/cobra"
 )
 
-var version = "1.0.0"
+var version = "2.0.0"
 
 type jsonEnvelope struct {
 	OK    bool   `json:"ok"`
@@ -54,6 +58,7 @@ func main() {
 		cmdWhereUsed(cfg, eng),
 		cmdRelease(cfg, eng),
 		cmdBOM(cfg, eng),
+		cmdCache(cfg),
 		cmdDoctor(cfg, eng),
 		cmdVersion(cfg),
 	)
@@ -177,6 +182,7 @@ func cmdWorkspace(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
 
 func cmdCheckout(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
 	var allViews bool
+	var ttl time.Duration
 	cmd := &cobra.Command{
 		Use:     "co <lib>/<cell>/<view>",
 		Aliases: []string{"checkout"},
@@ -190,6 +196,7 @@ func cmdCheckout(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
 			recs, err := eng.Checkout(cmd.Context(), wsDir, args[0], workspace.CheckoutOptions{
 				AllViews: allViews,
 				Owner:    cfg.owner,
+				TTL:      ttl,
 			})
 			if err != nil {
 				return err
@@ -203,6 +210,7 @@ func cmdCheckout(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&allViews, "all-views", false, "check out all views under <lib>/<cell>")
+	cmd.Flags().DurationVar(&ttl, "ttl", 0, "optional lock TTL (e.g. 8h, 24h) supported by castord")
 	return cmd
 }
 
@@ -287,13 +295,21 @@ func cmdStatus(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
 			for _, co := range rep.Checkouts {
 				fmt.Printf("  - %s (owner=%s)\n", co.Target, co.Owner)
 			}
+			if len(rep.ActiveCdsLocks) > 0 {
+				fmt.Println("Active OpenAccess lock files (.cdslck/.sLK):")
+				for _, f := range rep.ActiveCdsLocks {
+					fmt.Printf("  - %s\n", f)
+				}
+			}
 			return nil
 		},
 	}
 }
 
 func cmdLocks(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
-	return &cobra.Command{
+	var staleOnly bool
+	var olderThan time.Duration
+	cmd := &cobra.Command{
 		Use:   "locks",
 		Short: "List active cellview locks across the lock backend",
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -305,20 +321,77 @@ func cmdLocks(cfg *appConfig, eng *workspace.Engine) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if staleOnly {
+				cutoff := time.Now().UTC().Add(-olderThan)
+				var filtered []lock.Lock
+				for _, l := range locks {
+					if l.CreatedAt.Before(cutoff) {
+						filtered = append(filtered, l)
+					}
+				}
+				locks = filtered
+			}
 			if cfg.jsonOut {
 				printJSON(jsonEnvelope{OK: true, Data: locks})
 				return nil
 			}
 			if len(locks) == 0 {
-				fmt.Println("No active locks.")
+				if staleOnly {
+					fmt.Printf("No stale locks older than %s.\n", olderThan)
+				} else {
+					fmt.Println("No active locks.")
+				}
 				return nil
 			}
 			for _, l := range locks {
-				fmt.Printf("%s\towner=%s\thost=%s\trepo=%s\n", l.Target, l.Owner, l.Host, l.Repo)
+				exp := ""
+				if l.ExpiresAt != nil {
+					exp = "\texpires=" + l.ExpiresAt.Format(time.RFC3339)
+				}
+				fmt.Printf("%s\towner=%s\thost=%s\trepo=%s%s\n", l.Target, l.Owner, l.Host, l.Repo, exp)
 			}
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&staleOnly, "stale", false, "only show locks older than --older-than")
+	cmd.Flags().DurationVar(&olderThan, "older-than", 24*time.Hour, "age threshold for --stale")
+	return cmd
+}
+
+func cmdCache(cfg *appConfig) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "cache",
+		Short: "Inspect and garbage-collect the shared snapshot cache",
+	}
+	var maxAge time.Duration
+	var dryRun bool
+	var cacheDir string
+	gcCmd := &cobra.Command{
+		Use:   "gc",
+		Short: "Remove cached snapshots older than --max-age",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			store, err := cache.NewStore(cacheDir, git.NewClient())
+			if err != nil {
+				return err
+			}
+			rep, err := store.GC(maxAge, dryRun)
+			if err != nil {
+				return err
+			}
+			mode := "removed"
+			if dryRun {
+				mode = "would remove"
+			}
+			succeed(cfg, rep, fmt.Sprintf("Cache GC (%s): scanned %d snapshot(s), %s %d (%d bytes)",
+				rep.CacheDir, rep.Scanned, mode, rep.Removed, rep.ReclaimedBytes))
+			return nil
+		},
+	}
+	gcCmd.Flags().DurationVar(&maxAge, "max-age", 30*24*time.Hour, "remove snapshots older than this duration")
+	gcCmd.Flags().BoolVar(&dryRun, "dry-run", false, "report snapshots that would be removed without deleting")
+	gcCmd.Flags().StringVar(&cacheDir, "cache-dir", "", "override cache directory (defaults to CASTOR_CACHE_DIR or ~/.castor/cache)")
+	cmd.AddCommand(gcCmd)
+	return cmd
 }
 
 func cmdHistory(cfg *appConfig, eng *workspace.Engine) *cobra.Command {

@@ -13,7 +13,7 @@ import (
 	"github.com/castor-eda/castor/internal/server"
 )
 
-var version = "1.0.0"
+var version = "2.0.0"
 
 func main() {
 	addr := flag.String("addr", ":8420", "listen address")
@@ -21,6 +21,7 @@ func main() {
 	token := flag.String("token", os.Getenv("CASTOR_TOKEN"), "optional bearer token for API access")
 	leadToken := flag.String("lead-token", os.Getenv("CASTOR_LEAD_TOKEN"), "optional lead token for catalog and where-used mutations")
 	adminToken := flag.String("admin-token", os.Getenv("CASTOR_ADMIN_TOKEN"), "optional admin token for force unlock and lead operations")
+	lockTTL := flag.Duration("lock-ttl", 0, "optional default TTL for locks (e.g. 24h); 0 disables auto-expiry")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -34,6 +35,9 @@ func main() {
 		log.Fatalf("open castor store: %v", err)
 	}
 	defer store.Close()
+	if *lockTTL > 0 {
+		store.SetDefaultLockTTL(*lockTTL)
+	}
 
 	srv := &http.Server{
 		Addr: *addr,

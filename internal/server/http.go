@@ -5,8 +5,12 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"sort"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/castor-eda/castor/internal/catalog"
 	"github.com/castor-eda/castor/internal/lock"
@@ -34,21 +38,29 @@ type Config struct {
 }
 
 type Handler struct {
-	store *Store
-	cfg   Config
-	mux   *http.ServeMux
+	store              *Store
+	cfg                Config
+	mux                *http.ServeMux
+	broker             *EventBroker
+	locksAcquiredTotal atomic.Int64
+	locksReleasedTotal atomic.Int64
+	lockConflictsTotal atomic.Int64
 }
 
 func NewHandler(store *Store, cfg Config) http.Handler {
 	h := &Handler{
-		store: store,
-		cfg:   cfg,
-		mux:   http.NewServeMux(),
+		store:  store,
+		cfg:    cfg,
+		mux:    http.NewServeMux(),
+		broker: NewEventBroker(),
 	}
 	h.mux.HandleFunc("GET /", h.handleUI)
+	h.mux.HandleFunc("GET /metrics", h.handleMetrics)
 	h.mux.HandleFunc("GET /api/v1/health", h.handleHealth)
+	h.mux.HandleFunc("GET /api/v1/events", h.withAuth(h.handleEvents))
 	h.mux.HandleFunc("GET /api/v1/locks", h.withAuth(h.handleListLocks))
 	h.mux.HandleFunc("POST /api/v1/locks", h.withAuth(h.handleAcquireLock))
+	h.mux.HandleFunc("POST /api/v1/locks/renew", h.withAuth(h.handleRenewLock))
 	h.mux.HandleFunc("DELETE /api/v1/locks", h.withAuth(h.handleReleaseLock))
 	h.mux.HandleFunc("GET /api/v1/catalog", h.withAuth(h.handleListCatalog))
 	h.mux.HandleFunc("POST /api/v1/catalog/releases", h.withAuth(h.withLeadAuth(h.handlePublishRelease)))
@@ -126,6 +138,7 @@ func (h *Handler) handleAcquireLock(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var conflict *lock.LockConflictError
 		if errors.As(err, &conflict) {
+			h.lockConflictsTotal.Add(1)
 			writeJSON(w, http.StatusConflict, map[string]any{
 				"error":    conflict.Error(),
 				"existing": conflict.Existing,
@@ -135,7 +148,35 @@ func (h *Handler) handleAcquireLock(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	h.locksAcquiredTotal.Add(1)
+	h.broker.Publish("lock.acquired", lk)
 	writeJSON(w, http.StatusCreated, lk)
+}
+
+func (h *Handler) handleRenewLock(w http.ResponseWriter, r *http.Request) {
+	var req lock.RenewRequest
+	if err := decodeJSONBody(w, r, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json body"})
+		return
+	}
+	if req.Repo == "" || req.Target == "" || req.Owner == "" || req.TTLSeconds <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "repo, target, owner, and positive ttl_seconds are required"})
+		return
+	}
+	lk, err := h.store.Renew(r.Context(), req)
+	if err != nil {
+		switch {
+		case errors.Is(err, lock.ErrLockNotFound):
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		case errors.Is(err, lock.ErrNotLockOwner):
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+		default:
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		}
+		return
+	}
+	h.broker.Publish("lock.renewed", lk)
+	writeJSON(w, http.StatusOK, lk)
 }
 
 func (h *Handler) handleReleaseLock(w http.ResponseWriter, r *http.Request) {
@@ -165,6 +206,8 @@ func (h *Handler) handleReleaseLock(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	h.locksReleasedTotal.Add(1)
+	h.broker.Publish("lock.released", req)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "released"})
 }
 
@@ -203,6 +246,7 @@ func (h *Handler) handlePublishRelease(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	h.broker.Publish("catalog.published", rel)
 	writeJSON(w, http.StatusCreated, rel)
 }
 
@@ -230,6 +274,7 @@ func (h *Handler) handlePromoteRelease(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	h.broker.Publish("catalog.promoted", rel)
 	writeJSON(w, http.StatusOK, rel)
 }
 
@@ -247,6 +292,7 @@ func (h *Handler) handleRegisterDeps(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	h.broker.Publish("where_used.updated", map[string]string{"project": req.Project})
 	writeJSON(w, http.StatusOK, map[string]string{"status": "registered"})
 }
 
@@ -273,6 +319,85 @@ func (h *Handler) handleAudit(w http.ResponseWriter, r *http.Request) {
 		entries = []AuditEntry{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"audit": entries})
+}
+
+func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "streaming unsupported"})
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.WriteHeader(http.StatusOK)
+
+	ch := h.broker.Subscribe()
+	defer h.broker.Unsubscribe(ch)
+
+	_, _ = fmt.Fprintf(w, "event: connected\ndata: {\"status\":\"ok\"}\n\n")
+	flusher.Flush()
+
+	keepalive := time.NewTicker(25 * time.Second)
+	defer keepalive.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case msg, open := <-ch:
+			if !open {
+				return
+			}
+			_, _ = fmt.Fprintf(w, "event: update\ndata: %s\n\n", msg)
+			flusher.Flush()
+		case <-keepalive.C:
+			_, _ = fmt.Fprintf(w, ": ping\n\n")
+			flusher.Flush()
+		}
+	}
+}
+
+func (h *Handler) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	stats, err := h.store.Stats(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	var sb strings.Builder
+	sb.WriteString("# HELP castord_active_locks Current number of active cellview locks.\n")
+	sb.WriteString("# TYPE castord_active_locks gauge\n")
+	fmt.Fprintf(&sb, "castord_active_locks %d\n", stats.ActiveLocks)
+	sb.WriteString("# HELP castord_stale_locks Active locks older than 24 hours.\n")
+	sb.WriteString("# TYPE castord_stale_locks gauge\n")
+	fmt.Fprintf(&sb, "castord_stale_locks %d\n", stats.StaleLocks)
+	sb.WriteString("# HELP castord_locks_acquired_total Total cellview locks acquired since start.\n")
+	sb.WriteString("# TYPE castord_locks_acquired_total counter\n")
+	fmt.Fprintf(&sb, "castord_locks_acquired_total %d\n", h.locksAcquiredTotal.Load())
+	sb.WriteString("# HELP castord_locks_released_total Total cellview locks released since start.\n")
+	sb.WriteString("# TYPE castord_locks_released_total counter\n")
+	fmt.Fprintf(&sb, "castord_locks_released_total %d\n", h.locksReleasedTotal.Load())
+	sb.WriteString("# HELP castord_lock_conflicts_total Total cellview lock conflicts since start.\n")
+	sb.WriteString("# TYPE castord_lock_conflicts_total counter\n")
+	fmt.Fprintf(&sb, "castord_lock_conflicts_total %d\n", h.lockConflictsTotal.Load())
+	sb.WriteString("# HELP castord_tracked_projects Number of tracked projects in where-used graph.\n")
+	sb.WriteString("# TYPE castord_tracked_projects gauge\n")
+	fmt.Fprintf(&sb, "castord_tracked_projects %d\n", stats.TrackedProjects)
+	sb.WriteString("# HELP castord_sse_subscribers Active SSE event subscribers.\n")
+	sb.WriteString("# TYPE castord_sse_subscribers gauge\n")
+	fmt.Fprintf(&sb, "castord_sse_subscribers %d\n", h.broker.SubscriberCount())
+	sb.WriteString("# HELP castord_catalog_releases Number of IP catalog releases by lifecycle state.\n")
+	sb.WriteString("# TYPE castord_catalog_releases gauge\n")
+	states := make([]string, 0, len(stats.ReleasesByState))
+	for k := range stats.ReleasesByState {
+		states = append(states, k)
+	}
+	sort.Strings(states)
+	for _, st := range states {
+		fmt.Fprintf(&sb, "castord_catalog_releases{state=%q} %d\n", st, stats.ReleasesByState[st])
+	}
+	_, _ = w.Write([]byte(sb.String()))
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

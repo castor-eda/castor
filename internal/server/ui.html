@@ -902,8 +902,17 @@
       else if (e.key === 'Escape') closeDrawer();
     });
 
+    function connectEvents() {
+      if (typeof EventSource === 'undefined' || localStorage.getItem('castor_bearer')) return;
+      try {
+        const es = new EventSource('/api/v1/events');
+        es.addEventListener('update', () => refresh());
+      } catch (_) {}
+    }
+
     refresh();
-    setInterval(refresh, 5000);
+    connectEvents();
+    setInterval(refresh, 15000);
   </script>
 </body>
 </html>

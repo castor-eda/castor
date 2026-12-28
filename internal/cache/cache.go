@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/castor-eda/castor/internal/git"
 )
@@ -284,4 +286,85 @@ func copyFileWithMode(srcPath, dstPath string, mode os.FileMode) error {
 		return err
 	}
 	return os.Chmod(dstPath, mode)
+}
+
+type GCReport struct {
+	CacheDir       string   `json:"cache_dir"`
+	Scanned        int      `json:"scanned"`
+	Removed        int      `json:"removed"`
+	ReclaimedBytes int64    `json:"reclaimed_bytes"`
+	DryRun         bool     `json:"dry_run"`
+	RemovedPaths   []string `json:"removed_paths,omitempty"`
+}
+
+func (s *Store) GC(maxAge time.Duration, dryRun bool) (*GCReport, error) {
+	snapsRoot := filepath.Join(s.root, "snapshots")
+	rep := &GCReport{
+		CacheDir: s.root,
+		DryRun:   dryRun,
+	}
+	repoDirs, err := os.ReadDir(snapsRoot)
+	if os.IsNotExist(err) {
+		return rep, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	cutoff := time.Now().Add(-maxAge)
+	for _, repoEntry := range repoDirs {
+		if !repoEntry.IsDir() {
+			continue
+		}
+		repoPath := filepath.Join(snapsRoot, repoEntry.Name())
+		commitDirs, err := os.ReadDir(repoPath)
+		if err != nil {
+			return nil, err
+		}
+		for _, commitEntry := range commitDirs {
+			if !commitEntry.IsDir() {
+				continue
+			}
+			rep.Scanned++
+			snapPath := filepath.Join(repoPath, commitEntry.Name())
+			info, err := commitEntry.Info()
+			if err != nil {
+				continue
+			}
+			if maxAge > 0 && !info.ModTime().Before(cutoff) {
+				continue
+			}
+			size := dirSizeBytes(snapPath)
+			rep.Removed++
+			rep.ReclaimedBytes += size
+			rep.RemovedPaths = append(rep.RemovedPaths, snapPath)
+			if !dryRun {
+				if err := os.RemoveAll(snapPath); err != nil {
+					return nil, fmt.Errorf("remove snapshot %s: %w", snapPath, err)
+				}
+			}
+		}
+		if !dryRun {
+			remaining, err := os.ReadDir(repoPath)
+			if err == nil && len(remaining) == 0 {
+				_ = os.Remove(repoPath)
+			}
+		}
+	}
+	sort.Strings(rep.RemovedPaths)
+	return rep, nil
+}
+
+func dirSizeBytes(root string) int64 {
+	var total int64
+	_ = filepath.WalkDir(root, func(_ string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if info, err := d.Info(); err == nil {
+			total += info.Size()
+		}
+		return nil
+	})
+	return total
 }

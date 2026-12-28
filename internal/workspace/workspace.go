@@ -29,6 +29,7 @@ type CreateOptions struct {
 type CheckoutOptions struct {
 	AllViews bool
 	Owner    string
+	TTL      time.Duration
 }
 
 type CheckinOptions struct {
@@ -50,10 +51,11 @@ type DoctorReport struct {
 }
 
 type StatusReport struct {
-	Project   string           `json:"project"`
-	Workspace string           `json:"workspace"`
-	IPs       []IPState        `json:"ips"`
-	Checkouts []CheckoutRecord `json:"checkouts"`
+	Project        string           `json:"project"`
+	Workspace      string           `json:"workspace"`
+	IPs            []IPState        `json:"ips"`
+	Checkouts      []CheckoutRecord `json:"checkouts"`
+	ActiveCdsLocks []string         `json:"active_cdslck_files,omitempty"`
 }
 
 type Engine struct {
@@ -403,7 +405,7 @@ func (e *Engine) Checkout(ctx context.Context, wsDir, target string, opts Checko
 	var newlyAcquired []CheckoutRecord
 	for _, t := range targets {
 		_, alreadyHeld := st.Checkouts[t]
-		rec, err := e.checkoutSingle(ctx, wsDir, st, t, owner)
+		rec, err := e.checkoutSingle(ctx, wsDir, st, t, owner, opts.TTL)
 		if err != nil {
 			for i := len(newlyAcquired) - 1; i >= 0; i-- {
 				_ = e.Cancel(ctx, wsDir, newlyAcquired[i].Target, owner)
@@ -418,7 +420,7 @@ func (e *Engine) Checkout(ctx context.Context, wsDir, target string, opts Checko
 	return records, nil
 }
 
-func (e *Engine) checkoutSingle(ctx context.Context, wsDir string, st *State, target, owner string) (*CheckoutRecord, error) {
+func (e *Engine) checkoutSingle(ctx context.Context, wsDir string, st *State, target, owner string, ttl time.Duration) (*CheckoutRecord, error) {
 	if existing, ok := st.Checkouts[target]; ok {
 		return &existing, nil
 	}
@@ -450,12 +452,13 @@ func (e *Engine) checkoutSingle(ctx context.Context, wsDir string, st *State, ta
 	}
 
 	lk, err := locker.Acquire(ctx, lock.AcquireRequest{
-		Repo:      ipSt.Repo,
-		Target:    cv.Target(),
-		Anchor:    cv.Anchor,
-		Owner:     owner,
-		Host:      currentHost(),
-		Workspace: wsDir,
+		Repo:       ipSt.Repo,
+		Target:     cv.Target(),
+		Anchor:     cv.Anchor,
+		Owner:      owner,
+		Host:       currentHost(),
+		Workspace:  wsDir,
+		TTLSeconds: int64(ttl.Seconds()),
 	})
 	if err != nil {
 		return nil, err
@@ -842,11 +845,31 @@ func (e *Engine) Status(wsDir string) (*StatusReport, error) {
 	}
 	sort.Slice(cos, func(i, j int) bool { return cos[i].Target < cos[j].Target })
 
+	var cdsLocks []string
+	for _, ip := range ips {
+		if ip.Mode != manifest.ModeEditable || ip.WorkDir == "" {
+			continue
+		}
+		found, err := cellview.FindActiveCdsLocks(ip.WorkDir)
+		if err != nil {
+			continue
+		}
+		for _, f := range found {
+			rel, relErr := filepath.Rel(wsDir, f.Path)
+			if relErr != nil {
+				rel = f.Path
+			}
+			cdsLocks = append(cdsLocks, filepath.ToSlash(rel))
+		}
+	}
+	sort.Strings(cdsLocks)
+
 	return &StatusReport{
-		Project:   st.Project,
-		Workspace: wsDir,
-		IPs:       ips,
-		Checkouts: cos,
+		Project:        st.Project,
+		Workspace:      wsDir,
+		IPs:            ips,
+		Checkouts:      cos,
+		ActiveCdsLocks: cdsLocks,
 	}, nil
 }
 

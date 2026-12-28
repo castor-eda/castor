@@ -32,23 +32,32 @@ func (e *LockConflictError) Unwrap() error {
 }
 
 type Lock struct {
-	ID        string    `json:"id"`
-	Repo      string    `json:"repo"`
-	Target    string    `json:"target"`
-	Anchor    string    `json:"anchor,omitempty"`
-	Owner     string    `json:"owner"`
-	Host      string    `json:"host"`
-	Workspace string    `json:"workspace"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        string     `json:"id"`
+	Repo      string     `json:"repo"`
+	Target    string     `json:"target"`
+	Anchor    string     `json:"anchor,omitempty"`
+	Owner     string     `json:"owner"`
+	Host      string     `json:"host"`
+	Workspace string     `json:"workspace"`
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 type AcquireRequest struct {
-	Repo      string `json:"repo"`
-	Target    string `json:"target"`
-	Anchor    string `json:"anchor,omitempty"`
-	Owner     string `json:"owner"`
-	Host      string `json:"host"`
-	Workspace string `json:"workspace"`
+	Repo       string `json:"repo"`
+	Target     string `json:"target"`
+	Anchor     string `json:"anchor,omitempty"`
+	Owner      string `json:"owner"`
+	Host       string `json:"host"`
+	Workspace  string `json:"workspace"`
+	TTLSeconds int64  `json:"ttl_seconds,omitempty"`
+}
+
+type RenewRequest struct {
+	Repo       string `json:"repo"`
+	Target     string `json:"target"`
+	Owner      string `json:"owner"`
+	TTLSeconds int64  `json:"ttl_seconds"`
 }
 
 type ReleaseRequest struct {

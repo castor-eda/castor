@@ -1,6 +1,6 @@
 .PHONY: build test test-e2e lint release clean
 
-VERSION ?= 1.0.0
+VERSION ?= 2.0.0
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
 build:
