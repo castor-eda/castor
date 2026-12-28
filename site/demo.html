@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Castor 2.0 Live Demo | Control Plane Sandbox</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/castor-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f6f6f4;
+      --panel: #ffffff;
+      --panel-2: #efefec;
+      --border: #dfdfd9;
+      --border-strong: #c4c4bc;
+      --text: #0d0d0f;
+      --muted: #5a5a63;
+      --accent: #0d0d0f;
+      --accent-ink: #ffffff;
+      --ok: #157347;
+      --ok-bg: rgba(21, 115, 71, 0.1);
+      --warn: #8c5a00;
+      --warn-bg: rgba(140, 90, 0, 0.12);
+      --err: #b42318;
+      --err-bg: rgba(180, 35, 24, 0.1);
+      --backdrop: rgba(13, 13, 15, 0.48);
+      --radius: 8px;
+      --radius-sm: 5px;
+      --display: 'Archivo', ui-sans-serif, -apple-system, sans-serif;
+      --sans: 'IBM Plex Sans', ui-sans-serif, -apple-system, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    html[data-theme="dark"] {
+      --bg: #08080a;
+      --panel: #111114;
+      --panel-2: #18181d;
+      --border: #26262e;
+      --border-strong: #3a3a46;
+      --text: #f4f4f6;
+      --muted: #8e8e98;
+      --accent: #ffffff;
+      --accent-ink: #08080a;
+      --ok: #38b87c;
+      --ok-bg: rgba(56, 184, 124, 0.14);
+      --warn: #e2b14c;
+      --warn-bg: rgba(226, 177, 76, 0.14);
+      --err: #f27770;
+      --err-bg: rgba(242, 119, 112, 0.14);
+      --backdrop: rgba(0, 0, 0, 0.65);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      overflow-x: clip;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, select { font-family: inherit; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px 24px 56px;
+    }
+
+    .demo-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .demo-strip strong { color: var(--text); font-weight: 600; }
+    .demo-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .brand-title { font-family: var(--display); font-weight: 600; font-size: 16px; }
+    .brand-sub { font-family: var(--mono); font-size: 12px; color: var(--muted); display: flex; gap: 10px; }
+
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search-wrap { position: relative; display: flex; align-items: center; }
+    .search-wrap input {
+      width: 240px;
+      padding: 7px 30px 7px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      background: var(--panel-2);
+    }
+    .search-wrap .kbd { position: absolute; right: 7px; pointer-events: none; }
+
+    .btn {
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .btn:hover { border-color: var(--text); background: var(--panel-2); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-primary:hover { opacity: 0.88; background: var(--accent); color: var(--accent-ink); }
+    .btn-danger {
+      color: var(--err);
+      border-color: var(--border);
+      background: transparent;
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+    .btn-danger:hover { border-color: var(--err); background: var(--err-bg); }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+    /* Interactive CLI Simulator Bar */
+    .cli-sim {
+      background: #0b0b0d;
+      color: #f4f4f6;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .cli-sim-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .cli-sim-title {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #9e9ea8;
+    }
+    .cli-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cli-btn {
+      background: #18181d;
+      border: 1px solid #30303a;
+      color: #f4f4f6;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .cli-btn:hover { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .cli-out {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: #d8d8de;
+      background: #050507;
+      border: 1px solid #222229;
+      border-radius: 5px;
+      padding: 10px 12px;
+      white-space: pre-wrap;
+      min-height: 44px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    @media (max-width: 780px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi { padding: 14px 18px; border-right: 1px solid var(--border); }
+    .kpi:last-child { border-right: none; }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-family: var(--mono); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); margin-bottom: -1px; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: none;
+    }
+    .panel.active { display: block; }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-title { font-family: var(--display); font-size: 15px; font-weight: 600; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel-2);
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--panel-2); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-family: var(--mono);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+    }
+    .tag-ok { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
+    .tag-warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+    .tag-err { color: var(--err); border-color: var(--err); background: var(--err-bg); }
+    .tag-solid { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+    .fsm-track { display: inline-flex; gap: 2px; align-items: center; }
+    .fsm-pip { width: 14px; height: 5px; background: var(--border); border-radius: 1px; }
+    .fsm-pip.done { background: var(--ok); }
+    .fsm-pip.frozen { background: var(--accent); }
+
+    .where-bar {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      background: var(--panel-2);
+    }
+    .ip-pill {
+      padding: 5px 11px;
+      font-family: var(--mono);
+      font-size: 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--panel);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .ip-pill.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .metrics-pre {
+      margin: 0;
+      padding: 18px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.7;
+      overflow-x: auto;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 90;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--backdrop);
+      display: none;
+      justify-content: flex-end;
+      z-index: 80;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: 390px;
+      max-width: 100%;
+      background: var(--panel);
+      border-left: 1px solid var(--border-strong);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .drawer h3 { margin: 0; font-family: var(--display); font-size: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 500; color: var(--muted); }
+    .field input, .field select {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+    .empty { padding: 24px 16px; color: var(--muted); font-family: var(--mono); font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="demo-strip">
+      <div><strong>Interactive sandbox</strong> — runs locally in your browser simulating <code>castord 2.0.0</code>, SSE updates, Lock TTLs, and CLI actions.</div>
+      <div class="demo-actions">
+        <a class="btn btn-sm" href="./index.html">Back to site</a>
+        <a class="btn btn-sm" href="https://github.com/castor-eda/castor">GitHub</a>
+        <button class="btn btn-sm" type="button" onclick="resetDemo()">Reset demo</button>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">C</div>
+        <div>
+          <div class="brand-title">Castor control plane</div>
+          <div class="brand-sub">
+            <span>sse: live</span>
+            <span id="lastSync">synced</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <div class="search-wrap">
+          <input id="filter" type="text" placeholder="Filter cellview, IP, owner...">
+          <span class="kbd">/</span>
+        </div>
+        <button class="btn" type="button" onclick="toggleTheme()">Theme <span class="kbd">T</span></button>
+        <button class="btn btn-primary" type="button" onclick="openPublish()">Publish release</button>
+      </div>
+    </header>
+
+    <section class="cli-sim" aria-label="Interactive CLI simulator">
+      <div class="cli-sim-head">
+        <span class="cli-sim-title">Try CLI commands against this control plane</span>
+        <div class="cli-btns">
+          <button class="cli-btn" type="button" onclick="simCheckout()">castor co pll/ldo/layout --ttl 8h</button>
+          <button class="cli-btn" type="button" onclick="simConflict()">castor co pll/vco/layout (conflict)</button>
+          <button class="cli-btn" type="button" onclick="simRenew()">castor lock renew (+24h)</button>
+          <button class="cli-btn" type="button" onclick="simCheckin()">castor ci pll/vco/layout</button>
+          <button class="cli-btn" type="button" onclick="simFreeze()">castor release freeze</button>
+        </div>
+      </div>
+      <div class="cli-out" id="cliOut">$ castor status
+Project: chip_top (4 IPs, 3 active cellview locks). Click any command above to see live updates below.</div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Active locks</div><div class="kpi-val" id="kpiLocks">0</div></div>
+      <div class="kpi"><div class="kpi-label">Catalog releases</div><div class="kpi-val" id="kpiCatalog">0</div></div>
+      <div class="kpi"><div class="kpi-label">Frozen releases</div><div class="kpi-val" id="kpiFrozen">0</div></div>
+      <div class="kpi"><div class="kpi-label">Tracked projects</div><div class="kpi-val" id="kpiProjects">0</div></div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" type="button" data-tab="locks" onclick="setTab('locks')">Active locks <span class="kbd">1</span></button>
+      <button class="tab" type="button" data-tab="catalog" onclick="setTab('catalog')">IP catalog &amp; FSM <span class="kbd">2</span></button>
+      <button class="tab" type="button" data-tab="where" onclick="setTab('where')">Where-used <span class="kbd">3</span></button>
+      <button class="tab" type="button" data-tab="audit" onclick="setTab('audit')">Audit trail <span class="kbd">4</span></button>
+      <button class="tab" type="button" data-tab="metrics" onclick="setTab('metrics')">/metrics <span class="kbd">5</span></button>
+    </nav>
+
+    <section id="sec-locks" class="panel active">
+      <div class="panel-head">
+        <span class="panel-title">Active cellview locks</span>
+        <span class="brand-sub">TTL auto-expiry enabled</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Target</th><th>Owner</th><th>Host</th><th>Repository</th><th>TTL left</th><th>Actions</th></tr></thead>
+          <tbody id="locksBody"></tbody>
+        </table>
+      </div>
+      <div id="locksEmpty" class="empty" style="display:none;">No active locks. Use a CLI button above to check out a cellview.</div>
+    </section>
+
+    <section id="sec-catalog" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">IP releases &amp; lifecycle gates</span>
+        <span class="brand-sub">DRAFT -> REVIEW -> DRC_CLEAN -> LVS_CLEAN -> VERIFIED -> TAPEOUT_READY -> FROZEN</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>IP</th><th>Version</th><th>State</th><th>FSM gate</th><th>Commit</th><th>Notes</th><th>Action</th></tr></thead>
+          <tbody id="catalogBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sec-where" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Dependency graph (where-used)</span>
+        <span id="blastBadge" class="tag tag-solid">0 links</span>
+      </div>
+      <div id="ipSelector" class="where-bar"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Project</th><th>Project version</th><th>IP</th><th>IP version</th><th>Commit</th></tr></thead>
+          <tbody id="whereBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sec-audit" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Audit trail</span>
+        <span class="brand-sub">Newest first</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Action</th><th>Target</th><th>Actor</th><th>Details</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sec-metrics" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Prometheus /metrics</span>
+        <span class="brand-sub">text/plain; version=0.0.4</span>
+      </div>
+      <pre class="metrics-pre" id="metricsPre"></pre>
+    </section>
+  </div>
+
+  <div class="drawer-backdrop" id="pubDrawer" onclick="if(event.target===this)closePublish()">
+    <div class="drawer">
+      <h3>Publish IP release</h3>
+      <div class="field"><label>IP name</label><input id="pubIP" value="serdes_tx"></div>
+      <div class="field"><label>Version / tag</label><input id="pubVer" value="v1.2.0"></div>
+      <div class="field"><label>Commit SHA</label><input id="pubSHA" value="a83f1c209e"></div>
+      <div class="field"><label>Initial state</label>
+        <select id="pubState">
+          <option value="DRAFT">DRAFT</option>
+          <option value="REVIEW">REVIEW</option>
+          <option value="DRC_CLEAN">DRC_CLEAN</option>
+        </select>
+      </div>
+      <div class="field"><label>Notes</label><input id="pubNotes" value="Post-extraction signoff candidate"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn btn-primary" type="button" onclick="submitPublish()">Publish</button>
+        <button class="btn" type="button" onclick="closePublish()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const FSM = ['DRAFT', 'REVIEW', 'DRC_CLEAN', 'LVS_CLEAN', 'VERIFIED', 'TAPEOUT_READY', 'FROZEN'];
+    const STORAGE_KEY = 'castor_demo_v2_state';
+
+    function initialData() {
+      const now = Date.now();
+      return {
+        acquired: 418,
+        released: 415,
+        conflicts: 19,
+        selectedIP: 'pll_core',
+        locks: [
+          { target: 'pll_analog/vco/layout', owner: 'alice', host: 'eda-tor-01', repo: 'analog/pll-core', expiresAt: now + 7.8 * 3600e3, createdAt: now - 12 * 60e3 },
+          { target: 'adc_top/sar_comp/schematic', owner: 'bob', host: 'eda-tor-02', repo: 'analog/adc-core', expiresAt: now + 22.5 * 3600e3, createdAt: now - 90 * 60e3 },
+          { target: 'serdes_tx/driver/layout', owner: 'chen', host: 'eda-sjc-04', repo: 'hsio/serdes-tx', expiresAt: now + 3.2 * 3600e3, createdAt: now - 26 * 3600e3 }
+        ],
+        releases: [
+          { ip: 'pdk_base', version: 'v2.4.0', state: 'FROZEN', commit: '9f8a1c3d01', notes: 'Foundry signoff deck' },
+          { ip: 'adc_core', version: 'v2.1.0', state: 'TAPEOUT_READY', commit: '4e20b18a7c', notes: 'LVS/DRC clean on 4nm' },
+          { ip: 'pll_core', version: 'v1.4.0', state: 'DRC_CLEAN', commit: '7c11d904fe', notes: 'Varactor guard ring updated' },
+          { ip: 'ldo_pmu', version: 'v0.9.0', state: 'REVIEW', commit: '2b7a901e44', notes: 'Ripple simulation review' }
+        ],
+        deps: [
+          { project: 'chip_top_a0', version: 'tapeout-rc1', ip: 'pll_core', ipVer: 'v1.4.0', commit: '7c11d904fe' },
+          { project: 'chip_top_a0', version: 'tapeout-rc1', ip: 'adc_core', ipVer: 'v2.1.0', commit: '4e20b18a7c' },
+          { project: 'chip_top_a0', version: 'tapeout-rc1', ip: 'pdk_base', ipVer: 'v2.4.0', commit: '9f8a1c3d01' },
+          { project: 'testchip_s2', version: 'workspace', ip: 'pll_core', ipVer: 'v1.4.0', commit: '7c11d904fe' },
+          { project: 'testchip_s2', version: 'workspace', ip: 'ldo_pmu', ipVer: 'v0.9.0', commit: '2b7a901e44' }
+        ],
+        audit: [
+          { time: 'just now', action: 'LOCK', target: 'pll_analog/vco/layout', actor: 'alice', details: 'ttl=8h host=eda-tor-01' },
+          { time: '14m ago', action: 'PROMOTE', target: 'pll_core@v1.4.0', actor: 'lead', details: 'REVIEW -> DRC_CLEAN' },
+          { time: '1h ago', action: 'LOCK', target: 'adc_top/sar_comp/schematic', actor: 'bob', details: 'ttl=24h host=eda-tor-02' },
+          { time: '3h ago', action: 'EXPIRE_UNLOCK', target: 'ldo_pmu/bg/schematic', actor: 'castord', details: 'previous_owner=david' }
+        ]
+      };
+    }
+
+    let state = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return initialData();
+    })();
+
+    function save() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      document.getElementById('lastSync').textContent = new Date().toLocaleTimeString();
+      render();
+    }
+
+    function resetDemo() {
+      state = initialData();
+      save();
+      setCLI('$ castor demo reset\nSandbox state restored to initial snapshot.');
+      toast('Demo reset');
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = 'SSE: ' + msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function setCLI(text) {
+      document.getElementById('cliOut').textContent = text;
+    }
+
+    function fmtTTL(ms) {
+      if (ms <= 0) return 'expired';
+      const h = Math.floor(ms / 3600e3);
+      const m = Math.floor((ms % 3600e3) / 60e3);
+      return h + 'h ' + m + 'm';
+    }
+
+    function simCheckout() {
+      const target = 'pll_analog/ldo/layout';
+      if (state.locks.some(l => l.target === target)) {
+        state.conflicts++;
+        setCLI('$ castor co pll_analog/ldo/layout --ttl 8h --owner you\nerror: cellview already locked: ' + target + ' held by you on eda-demo');
+        save();
+        toast('lock.conflict');
+        return;
+      }
+      const now = Date.now();
+      state.locks.unshift({ target, owner: 'you', host: 'eda-demo', repo: 'analog/pll-core', expiresAt: now + 8 * 3600e3, createdAt: now });
+      state.acquired++;
+      state.audit.unshift({ time: 'just now', action: 'LOCK', target, actor: 'you', details: 'ttl=8h host=eda-demo' });
+      setCLI('$ castor co pll_analog/ldo/layout --ttl 8h --owner you\nChecked out: pll_analog/ldo/layout (CoW inode split 0444 -> 0644, expires in 8h)');
+      save();
+      toast('lock.acquired -> pll_analog/ldo/layout');
+    }
+
+    function simConflict() {
+      state.conflicts++;
+      setCLI('$ castor co pll_analog/vco/layout --owner bob\nerror: cellview already locked: pll_analog/vco/layout held by alice on eda-tor-01');
+      save();
+      toast('409 Conflict -> pll_analog/vco/layout');
+    }
+
+    function simRenew() {
+      if (state.locks.length === 0) {
+        setCLI('$ castor lock renew --ttl 24h\nNo active locks to renew.');
+        return;
+      }
+      const lk = state.locks[0];
+      lk.expiresAt = Date.now() + 24 * 3600e3;
+      state.audit.unshift({ time: 'just now', action: 'RENEW', target: lk.target, actor: lk.owner, details: 'ttl=24h' });
+      setCLI('$ castor lock renew ' + lk.target + ' --ttl 24h\nRenewed lock on ' + lk.target + ' (+24h)');
+      save();
+      toast('lock.renewed -> ' + lk.target);
+    }
+
+    function simCheckin() {
+      const idx = state.locks.findIndex(l => l.target === 'pll_analog/vco/layout');
+      if (idx === -1) {
+        setCLI('$ castor ci pll_analog/vco/layout -m "Guard ring update"\nAlready checked in. Click Reset demo or check out another cellview.');
+        return;
+      }
+      const [lk] = state.locks.splice(idx, 1);
+      state.released++;
+      state.audit.unshift({ time: 'just now', action: 'UNLOCK', target: lk.target, actor: lk.owner, details: 'checked in, restored 0444' });
+      setCLI('$ castor ci pll_analog/vco/layout -m "Tighten varactor guard ring"\nVerified 0 .cdslck files. Committed, pushed, unlocked, restored 0444.');
+      save();
+      toast('lock.released -> pll_analog/vco/layout');
+    }
+
+    function simFreeze() {
+      state.audit.unshift({ time: 'just now', action: 'FREEZE', target: 'chip_top_a0@tapeout-rc2', actor: 'you', details: 'bundle=8d2f4e1a90bc' });
+      setCLI('$ castor release freeze tapeout-rc2\nVerified clean trees (4 IPs). Froze tapeout-rc2 -> castor-freeze-tapeout-rc2.json (bundle=8d2f4e1a90bc)');
+      save();
+      toast('release.frozen -> tapeout-rc2');
+    }
+
+    function forceUnlock(target) {
+      const idx = state.locks.findIndex(l => l.target === target);
+      if (idx === -1) return;
+      const [lk] = state.locks.splice(idx, 1);
+      state.released++;
+      state.audit.unshift({ time: 'just now', action: 'FORCE_UNLOCK', target, actor: 'admin', details: 'previous_owner=' + lk.owner });
+      save();
+      toast('lock.released (admin) -> ' + target);
+    }
+
+    function promote(ip, version) {
+      const rel = state.releases.find(r => r.ip === ip && r.version === version);
+      if (!rel) return;
+      const idx = FSM.indexOf(rel.state);
+      if (idx < 0 || idx >= FSM.length - 1) return;
+      const prev = rel.state;
+      rel.state = FSM[idx + 1];
+      state.audit.unshift({ time: 'just now', action: 'PROMOTE', target: ip + '@' + version, actor: 'lead', details: prev + ' -> ' + rel.state });
+      save();
+      toast('catalog.promoted -> ' + ip + '@' + version + ' (' + rel.state + ')');
+    }
+
+    function openPublish() { document.getElementById('pubDrawer').classList.add('open'); }
+    function closePublish() { document.getElementById('pubDrawer').classList.remove('open'); }
+    function submitPublish() {
+      const ip = document.getElementById('pubIP').value.trim();
+      const version = document.getElementById('pubVer').value.trim();
+      const commit = document.getElementById('pubSHA').value.trim();
+      const st = document.getElementById('pubState').value;
+      const notes = document.getElementById('pubNotes').value.trim();
+      if (!ip || !version) return;
+      state.releases.unshift({ ip, version, state: st, commit: commit || '00000000', notes });
+      state.audit.unshift({ time: 'just now', action: 'PUBLISH', target: ip + '@' + version, actor: 'lead', details: 'state=' + st });
+      closePublish();
+      setTab('catalog');
+      save();
+      toast('catalog.published -> ' + ip + '@' + version);
+    }
+
+    function setTab(name) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'sec-' + name));
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+    }
+
+    function render() {
+      const q = document.getElementById('filter').value.trim().toLowerCase();
+      const now = Date.now();
+
+      document.getElementById('kpiLocks').textContent = state.locks.length;
+      document.getElementById('kpiCatalog').textContent = state.releases.length;
+      document.getElementById('kpiFrozen').textContent = state.releases.filter(r => r.state === 'FROZEN').length;
+      document.getElementById('kpiProjects').textContent = new Set(state.deps.map(d => d.project)).size;
+
+      const filteredLocks = state.locks.filter(l => !q || (l.target + l.owner + l.host + l.repo).toLowerCase().includes(q));
+      const locksBody = document.getElementById('locksBody');
+      locksBody.innerHTML = filteredLocks.map(l => {
+        const stale = (now - l.createdAt) > 24 * 3600e3;
+        return '<tr>' +
+          '<td>' + l.target + (stale ? ' <span class="tag tag-warn">stale</span>' : '') + '</td>' +
+          '<td>' + l.owner + '</td>' +
+          '<td>' + l.host + '</td>' +
+          '<td>' + l.repo + '</td>' +
+          '<td>' + fmtTTL(l.expiresAt - now) + '</td>' +
+          '<td><button class="btn btn-danger" type="button" onclick="forceUnlock(\'' + l.target + '\')">Force unlock</button></td>' +
+          '</tr>';
+      }).join('');
+      document.getElementById('locksEmpty').style.display = filteredLocks.length ? 'none' : 'block';
+
+      const filteredRel = state.releases.filter(r => !q || (r.ip + r.version + r.state + r.notes).toLowerCase().includes(q));
+      document.getElementById('catalogBody').innerHTML = filteredRel.map(r => {
+        const idx = FSM.indexOf(r.state);
+        const pips = FSM.map((_, i) => '<span class="fsm-pip ' + (i <= idx ? (r.state === 'FROZEN' ? 'frozen' : 'done') : '') + '"></span>').join('');
+        const tagCls = r.state === 'FROZEN' ? 'tag-solid' : (idx >= 2 ? 'tag-ok' : 'tag-warn');
+        const nextBtn = idx < FSM.length - 1
+          ? '<button class="btn btn-sm" type="button" onclick="promote(\'' + r.ip + '\',\'' + r.version + '\')">Promote -> ' + FSM[idx + 1] + '</button>'
+          : '<span class="tag">immutable</span>';
+        return '<tr><td>' + r.ip + '</td><td>' + r.version + '</td><td><span class="tag ' + tagCls + '">' + r.state + '</span></td>' +
+          '<td><span class="fsm-track">' + pips + '</span></td><td>' + r.commit + '</td><td>' + r.notes + '</td><td>' + nextBtn + '</td></tr>';
+      }).join('');
+
+      const uniqueIPs = Array.from(new Set(state.deps.map(d => d.ip)));
+      if (!uniqueIPs.includes(state.selectedIP) && uniqueIPs.length) state.selectedIP = uniqueIPs[0];
+      document.getElementById('ipSelector').innerHTML = uniqueIPs.map(ip =>
+        '<button class="ip-pill ' + (ip === state.selectedIP ? 'active' : '') + '" type="button" onclick="state.selectedIP=\'' + ip + '\';render()">' + ip + '</button>'
+      ).join('');
+      const whereRows = state.deps.filter(d => d.ip === state.selectedIP);
+      document.getElementById('blastBadge').textContent = whereRows.length + ' impact link(s)';
+      document.getElementById('whereBody').innerHTML = whereRows.map(d =>
+        '<tr><td>' + d.project + '</td><td>' + d.version + '</td><td>' + d.ip + '</td><td>' + d.ipVer + '</td><td>' + d.commit + '</td></tr>'
+      ).join('');
+
+      document.getElementById('auditBody').innerHTML = state.audit.slice(0, 20).map(a =>
+        '<tr><td>' + a.time + '</td><td><span class="tag">' + a.action + '</span></td><td>' + a.target + '</td><td>' + a.actor + '</td><td>' + a.details + '</td></tr>'
+      ).join('');
+
+      const byState = {};
+      state.releases.forEach(r => { byState[r.state] = (byState[r.state] || 0) + 1; });
+      const staleCount = state.locks.filter(l => (now - l.createdAt) > 24 * 3600e3).length;
+      const lines = [
+        '# HELP castord_active_locks Current number of active cellview locks.',
+        '# TYPE castord_active_locks gauge',
+        'castord_active_locks ' + state.locks.length,
+        '# HELP castord_stale_locks Active locks older than 24 hours.',
+        '# TYPE castord_stale_locks gauge',
+        'castord_stale_locks ' + staleCount,
+        '# HELP castord_locks_acquired_total Total cellview locks acquired since start.',
+        '# TYPE castord_locks_acquired_total counter',
+        'castord_locks_acquired_total ' + state.acquired,
+        '# HELP castord_locks_released_total Total cellview locks released since start.',
+        '# TYPE castord_locks_released_total counter',
+        'castord_locks_released_total ' + state.released,
+        '# HELP castord_lock_conflicts_total Total cellview lock conflicts since start.',
+        '# TYPE castord_lock_conflicts_total counter',
+        'castord_lock_conflicts_total ' + state.conflicts,
+        '# HELP castord_catalog_releases Number of IP catalog releases by lifecycle state.',
+        '# TYPE castord_catalog_releases gauge',
+        ...Object.keys(byState).sort().map(s => 'castord_catalog_releases{state="' + s + '"} ' + byState[s])
+      ];
+      document.getElementById('metricsPre').textContent = lines.join('\n');
+    }
+
+    document.getElementById('filter').addEventListener('input', render);
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
+        if (e.key === 'Escape') e.target.blur();
+        return;
+      }
+      if (e.key === '/') { e.preventDefault(); document.getElementById('filter').focus(); }
+      else if (e.key === 't' || e.key === 'T') toggleTheme();
+      else if (e.key === '1') setTab('locks');
+      else if (e.key === '2') setTab('catalog');
+      else if (e.key === '3') setTab('where');
+      else if (e.key === '4') setTab('audit');
+      else if (e.key === '5') setTab('metrics');
+      else if (e.key === 'Escape') closePublish();
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -31,13 +31,14 @@ jobs:
           mkdir -p _site/assets
           cp -r assets/* _site/assets/
           python3 - <<'EOF'
-          with open("site/index.html", "r", encoding="utf-8") as f:
-              html = f.read()
-          html = html.replace("../assets/", "./assets/")
-          html = html.replace("../docs/", "https://github.com/castor-eda/castor/blob/main/docs/")
-          html = html.replace("../integrations/", "https://github.com/castor-eda/castor/blob/main/integrations/")
-          with open("_site/index.html", "w", encoding="utf-8") as f:
-              f.write(html)
+          for name in ("index.html", "demo.html"):
+              with open(f"site/{name}", "r", encoding="utf-8") as f:
+                  html = f.read()
+              html = html.replace("../assets/", "./assets/")
+              html = html.replace("../docs/", "https://github.com/castor-eda/castor/blob/main/docs/")
+              html = html.replace("../integrations/", "https://github.com/castor-eda/castor/blob/main/integrations/")
+              with open(f"_site/{name}", "w", encoding="utf-8") as f:
+                  f.write(html)
           EOF
 
       - name: Upload Pages artifact
