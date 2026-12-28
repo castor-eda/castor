@@ -89,6 +89,14 @@ func (e *Engine) NewLocalUIHandler(wsDir, owner string) http.Handler {
 		}
 		writeLocalJSON(w, http.StatusOK, map[string]string{"status": "canceled"})
 	})
+	mux.HandleFunc("POST /api/update", func(w http.ResponseWriter, r *http.Request) {
+		st, err := e.Update(r.Context(), wsDir)
+		if err != nil {
+			writeLocalJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeLocalJSON(w, http.StatusOK, st)
+	})
 	return mux
 }
 

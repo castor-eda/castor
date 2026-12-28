@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Castor 2.0 Live Demo | Control Plane Sandbox</title>
+  <title>Castor 3.0 Live Demo | Control Plane Sandbox</title>
   <link rel="icon" type="image/svg+xml" href="../assets/castor-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -407,7 +407,7 @@
 <body>
   <div class="shell">
     <div class="demo-strip">
-      <div><strong>Interactive sandbox</strong> — runs locally in your browser simulating <code>castord 2.0.0</code>, SSE updates, Lock TTLs, and CLI actions.</div>
+      <div><strong>Interactive sandbox</strong> — runs locally in your browser simulating <code>castord 3.0.0</code>, cellview ACLs, Lock TTLs, and CLI actions.</div>
       <div class="demo-actions">
         <a class="btn btn-sm" href="./index.html">Back to site</a>
         <a class="btn btn-sm" href="https://github.com/castor-eda/castor">GitHub</a>
@@ -443,7 +443,8 @@
         <div class="cli-btns">
           <button class="cli-btn" type="button" onclick="simCheckout()">castor co pll/ldo/layout --ttl 8h</button>
           <button class="cli-btn" type="button" onclick="simConflict()">castor co pll/vco/layout (conflict)</button>
-          <button class="cli-btn" type="button" onclick="simRenew()">castor lock renew (+24h)</button>
+          <button class="cli-btn" type="button" onclick="simACLDeny()">castor co bandgap/ref (ACL deny)</button>
+          <button class="cli-btn" type="button" onclick="simConfigSwitch()">castor config switch tapeout_rc2</button>
           <button class="cli-btn" type="button" onclick="simCheckin()">castor ci pll/vco/layout</button>
           <button class="cli-btn" type="button" onclick="simFreeze()">castor release freeze</button>
         </div>
@@ -654,6 +655,20 @@ Project: chip_top (4 IPs, 3 active cellview locks). Click any command above to s
       setCLI('$ castor co pll_analog/vco/layout --owner bob\nerror: cellview already locked: pll_analog/vco/layout held by alice on eda-tor-01');
       save();
       toast('409 Conflict -> pll_analog/vco/layout');
+    }
+
+    function simACLDeny() {
+      state.audit.unshift({ time: 'just now', action: 'ACL_DENY', target: 'bandgap/ref/schematic', actor: 'contractor_bob', details: 'denied by ACL rule (bandgap/*)' });
+      setCLI('$ castor co bandgap/ref/schematic --owner contractor_bob\nerror: 403 Forbidden: denied by ACL rule (actor=contractor_* target=bandgap/*)');
+      save();
+      toast('403 ACL deny -> bandgap/ref/schematic');
+    }
+
+    function simConfigSwitch() {
+      state.audit.unshift({ time: 'just now', action: 'CONFIG_SWITCH', target: 'chip_top_a0', actor: 'you', details: 'active_config=tapeout_rc2 (4 IPs pinned)' });
+      setCLI('$ castor config switch tapeout_rc2\nSwitched workspace chip_top_a0 to configuration "tapeout_rc2" (pll_core@v1.4.0 readonly, cds.lib regenerated)');
+      save();
+      toast('config.switched -> tapeout_rc2');
     }
 
     function simRenew() {
