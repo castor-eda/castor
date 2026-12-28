@@ -58,6 +58,20 @@
       outline-color: var(--ink-light);
     }
 
+    /* Top scroll progress hairline */
+    .scroll-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 100%;
+      background: #ffffff;
+      transform: scaleX(0);
+      transform-origin: left center;
+      z-index: 90;
+      pointer-events: none;
+    }
+
     /* Subtle film grain */
     .grain {
       position: fixed;
@@ -381,6 +395,45 @@
     }
     .manifesto-foot strong { color: var(--white-pure); font-weight: 500; }
 
+    /* Seamless monochrome marquee */
+    .marquee {
+      background: var(--black);
+      border-top: 1px solid var(--line-dark);
+      border-bottom: 1px solid var(--line-dark);
+      padding: 22px 0;
+      overflow: hidden;
+      user-select: none;
+    }
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      gap: 44px;
+      animation: marquee-scroll 32s linear infinite;
+    }
+    .marquee:hover .marquee-track { animation-play-state: paused; }
+    .marquee-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 44px;
+      font-family: var(--display);
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: rgba(255, 255, 255, 0.72);
+      white-space: nowrap;
+    }
+    .marquee-sep {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.35);
+      display: inline-block;
+    }
+    @keyframes marquee-scroll {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
     /* Shared container */
     .wrap {
       max-width: 1180px;
@@ -485,7 +538,29 @@
       overflow-x: auto;
       min-height: 310px;
     }
-    .win-pane.active { display: block; }
+    .win-pane.active {
+      display: block;
+      animation: pane-in 0.35s var(--ease-out);
+    }
+    @keyframes pane-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .term-line {
+      display: block;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.35s var(--ease-out), transform 0.35s var(--ease-out);
+    }
+    .term-line.shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .win-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .win-pane pre { white-space: pre; }
     .t-dim { color: #7e7e87; }
     .t-hi { color: #ffffff; font-weight: 500; }
@@ -528,13 +603,19 @@
       border: 1px solid var(--line-light);
       border-radius: 8px;
       padding: 24px;
-      transition: transform 0.3s var(--ease-out), border-color 0.3s ease, box-shadow 0.3s ease;
+      transition: transform 0.35s var(--ease-out), background 0.35s var(--ease-out), color 0.35s var(--ease-out), border-color 0.35s ease, box-shadow 0.35s ease;
     }
     .feat-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--ink-light);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.08);
+      transform: translateY(-6px);
+      background: #0d0d0f;
+      color: #ffffff;
+      border-color: #0d0d0f;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.16);
     }
+    .feat-card:hover .feat-num,
+    .feat-card:hover p { color: rgba(255, 255, 255, 0.72); }
+    .feat-card:hover code { color: #ffffff; }
+    .feat-card.reveal { transition-delay: var(--stagger, 0ms); }
     .feat-num {
       font-family: var(--mono);
       font-size: 12px;
@@ -568,6 +649,18 @@
       width: 100%;
       display: block;
     }
+    .flow-line {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    .arch-node {
+      transition: opacity 0.25s ease;
+    }
+    .arch-svg:hover .arch-node { opacity: 0.55; }
+    .arch-svg .arch-node:hover { opacity: 1; }
 
     .cmp-wrap {
       border: 1px solid var(--line-dark);
@@ -594,6 +687,8 @@
       font-size: 13px;
     }
     table.cmp tr:last-child td { border-bottom: none; }
+    table.cmp tbody tr { transition: background 0.2s ease; }
+    table.cmp tbody tr:hover { background: rgba(255, 255, 255, 0.04); }
     table.cmp td:first-child { font-weight: 500; color: var(--white-pure); white-space: nowrap; }
     table.cmp td { color: rgba(255, 255, 255, 0.78); }
 
@@ -627,6 +722,11 @@
       background: var(--black-elev);
       font-size: 14.5px;
       color: rgba(255, 255, 255, 0.8);
+      transition: transform 0.25s var(--ease-out), border-color 0.25s ease;
+    }
+    .skill-list li:hover {
+      transform: translateX(4px);
+      border-color: rgba(255, 255, 255, 0.42);
     }
     .skill-list code { color: var(--white-pure); }
 
@@ -667,6 +767,8 @@
       font-size: 13px;
     }
     table.dl tr:last-child td { border-bottom: none; }
+    table.dl tbody tr { transition: background 0.2s ease; }
+    table.dl tbody tr:hover { background: var(--white-subtle); }
     table.dl a {
       font-family: var(--mono);
       font-size: 13px;
@@ -724,14 +826,16 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .rise, .reveal { opacity: 1; transform: none; filter: none; transition: none; }
+      .rise, .reveal, .term-line { opacity: 1; transform: none; filter: none; transition: none; }
       .manifesto-text .word { color: #ffffff; transition: none; }
       .hero-video { opacity: 1; transition: none; }
+      .marquee-track, .flow-line { animation: none; }
       .btn::after { display: none; }
     }
   </style>
 </head>
 <body>
+  <div class="scroll-bar" id="scrollBar" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
 
   <header class="header" id="siteHeader">
@@ -805,6 +909,13 @@
     </div>
   </section>
 
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <div class="marquee-item">Atomic cellview locking <span class="marquee-sep"></span> 2-tier hardlink cache <span class="marquee-sep"></span> Copy-on-Write checkout <span class="marquee-sep"></span> Lock TTL auto-expiry <span class="marquee-sep"></span> Live SSE control plane <span class="marquee-sep"></span> Prometheus /metrics <span class="marquee-sep"></span> SHA-256 tapeout seal <span class="marquee-sep"></span></div>
+      <div class="marquee-item">Atomic cellview locking <span class="marquee-sep"></span> 2-tier hardlink cache <span class="marquee-sep"></span> Copy-on-Write checkout <span class="marquee-sep"></span> Lock TTL auto-expiry <span class="marquee-sep"></span> Live SSE control plane <span class="marquee-sep"></span> Prometheus /metrics <span class="marquee-sep"></span> SHA-256 tapeout seal <span class="marquee-sep"></span></div>
+    </div>
+  </div>
+
   <section class="band-light" id="stage">
     <div class="wrap">
       <div class="sec-head reveal">
@@ -820,7 +931,10 @@
             <button class="win-tab" type="button" role="tab" aria-selected="false" onclick="showTab(2)">castord :8420</button>
             <button class="win-tab" type="button" role="tab" aria-selected="false" onclick="showTab(3)">/metrics</button>
           </div>
-          <button class="copy-btn" type="button" id="copyStageBtn" onclick="copyPane()">Copy</button>
+          <div class="win-actions">
+            <button class="copy-btn" type="button" onclick="replayTerminal()">Replay</button>
+            <button class="copy-btn" type="button" id="copyStageBtn" onclick="copyPane()">Copy</button>
+          </div>
         </div>
 
         <div class="win-pane active" id="pane-0">
@@ -904,23 +1018,23 @@ castord_catalog_releases{state="FROZEN"} 12</pre>
         </div>
       </div>
 
-      <div class="feat-grid reveal">
-        <div class="feat-card">
+      <div class="feat-grid">
+        <div class="feat-card reveal" style="--stagger:0ms">
           <div class="feat-num">01</div>
           <h3>Lock TTL &amp; auto-expiry</h3>
           <p>Pass <code>--ttl 8h</code> or run <code>castord --lock-ttl 24h</code>. Expired locks release automatically with an audit trail entry.</p>
         </div>
-        <div class="feat-card">
+        <div class="feat-card reveal" style="--stagger:90ms">
           <div class="feat-num">02</div>
           <h3>Live SSE control plane</h3>
           <p><code>/api/v1/events</code> pushes lock and release transitions straight to the browser without heavy polling.</p>
         </div>
-        <div class="feat-card">
+        <div class="feat-card reveal" style="--stagger:180ms">
           <div class="feat-num">03</div>
           <h3>Prometheus /metrics</h3>
           <p>Drop <code>castord</code> directly into Grafana to alert on stale locks, lock contention, and catalog release gates.</p>
         </div>
-        <div class="feat-card">
+        <div class="feat-card reveal" style="--stagger:270ms">
           <div class="feat-num">04</div>
           <h3>Snapshot cache GC</h3>
           <p><code>castor cache gc --max-age 720h</code> prunes stale snapshots and cleans empty hash directories with dry-run support.</p>
@@ -938,38 +1052,46 @@ castord_catalog_releases{state="FROZEN"} 12</pre>
 
       <div class="arch-box reveal">
         <svg class="arch-svg" viewBox="0 0 960 200" aria-label="Castor 2-tier cache and copy-on-write architecture">
-          <rect x="10" y="16" width="270" height="168" rx="6" fill="none" stroke="rgba(255,255,255,0.28)"/>
-          <text x="26" y="42" fill="#ffffff" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Shared cache (~/.castor/cache)</text>
-          <rect x="26" y="58" width="238" height="44" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.16)"/>
-          <text x="36" y="77" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pdk_base</text>
-          <text x="36" y="93" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">0444 read-only</text>
-          <rect x="26" y="116" width="238" height="52" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.16)"/>
-          <text x="36" y="136" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pll_core</text>
-          <text x="36" y="153" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">layout.oa (inode #88412, 0444)</text>
+          <g class="arch-node">
+            <rect x="10" y="16" width="270" height="168" rx="6" fill="none" stroke="rgba(255,255,255,0.28)"/>
+            <text x="26" y="42" fill="#ffffff" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Shared cache (~/.castor/cache)</text>
+            <rect x="26" y="58" width="238" height="44" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.16)"/>
+            <text x="36" y="77" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pdk_base</text>
+            <text x="36" y="93" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">0444 read-only</text>
+            <rect x="26" y="116" width="238" height="52" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.16)"/>
+            <text x="36" y="136" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pll_core</text>
+            <text x="36" y="153" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">layout.oa (inode #88412, 0444)</text>
+          </g>
 
-          <path d="M264 80 L368 60" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+          <path class="flow-line" d="M264 80 L368 60" fill="none" stroke="#ffffff" stroke-width="1.5"/>
           <text x="282" y="59" fill="#d4d4d8" font-family="IBM Plex Mono, monospace" font-size="10">cds.lib DEFINE</text>
 
-          <path d="M264 142 L368 142" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <path class="flow-line" d="M264 142 L368 142" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.5"/>
           <text x="278" y="132" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">hardlink (0444)</text>
 
-          <rect x="368" y="16" width="290" height="74" rx="6" fill="rgba(255,255,255,0.04)" stroke="#ffffff"/>
-          <text x="384" y="42" fill="#ffffff" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Tier 1, readonly (cds.lib)</text>
-          <text x="384" y="62" fill="#d4d4d8" font-family="IBM Plex Mono, monospace" font-size="11">DEFINE pdk_devices &lt;cache&gt;/...</text>
-          <text x="384" y="78" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">0 bytes duplicated in workspace</text>
+          <g class="arch-node">
+            <rect x="368" y="16" width="290" height="74" rx="6" fill="rgba(255,255,255,0.04)" stroke="#ffffff"/>
+            <text x="384" y="42" fill="#ffffff" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Tier 1, readonly (cds.lib)</text>
+            <text x="384" y="62" fill="#d4d4d8" font-family="IBM Plex Mono, monospace" font-size="11">DEFINE pdk_devices &lt;cache&gt;/...</text>
+            <text x="384" y="78" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">0 bytes duplicated in workspace</text>
+          </g>
 
-          <rect x="368" y="106" width="290" height="78" rx="6" fill="none" stroke="rgba(255,255,255,0.45)"/>
-          <text x="384" y="132" fill="#ffffff" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Tier 2, editable worktree</text>
-          <text x="384" y="152" fill="#d4d4d8" font-family="IBM Plex Mono, monospace" font-size="11">ips/pll_core/oa/pll_analog/vco/layout</text>
-          <text x="384" y="168" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">unlocked: inode #88412 (0444)</text>
+          <g class="arch-node">
+            <rect x="368" y="106" width="290" height="78" rx="6" fill="none" stroke="rgba(255,255,255,0.45)"/>
+            <text x="384" y="132" fill="#ffffff" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Tier 2, editable worktree</text>
+            <text x="384" y="152" fill="#d4d4d8" font-family="IBM Plex Mono, monospace" font-size="11">ips/pll_core/oa/pll_analog/vco/layout</text>
+            <text x="384" y="168" fill="#8e8e93" font-family="IBM Plex Mono, monospace" font-size="10">unlocked: inode #88412 (0444)</text>
+          </g>
 
-          <path d="M658 145 L728 145" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+          <path class="flow-line" d="M658 145 L728 145" fill="none" stroke="#ffffff" stroke-width="1.5"/>
           <text x="665" y="135" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="10">castor co</text>
 
-          <rect x="728" y="106" width="222" height="78" rx="6" fill="#ffffff"/>
-          <text x="742" y="132" fill="#000000" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Copy-on-Write checkout</text>
-          <text x="742" y="152" fill="#000000" font-family="IBM Plex Mono, monospace" font-size="11">new inode #91047 (0644)</text>
-          <text x="742" y="168" fill="#4a4a52" font-family="IBM Plex Mono, monospace" font-size="10">cache #88412 untouched</text>
+          <g class="arch-node">
+            <rect x="728" y="106" width="222" height="78" rx="6" fill="#ffffff"/>
+            <text x="742" y="132" fill="#000000" font-family="Archivo, sans-serif" font-size="13" font-weight="600">Copy-on-Write checkout</text>
+            <text x="742" y="152" fill="#000000" font-family="IBM Plex Mono, monospace" font-size="11">new inode #91047 (0644)</text>
+            <text x="742" y="168" fill="#4a4a52" font-family="IBM Plex Mono, monospace" font-size="10">cache #88412 untouched</text>
+          </g>
         </svg>
       </div>
 
@@ -1116,11 +1238,63 @@ let((csSkillDir)
       setTimeout(markReady, 900);
     }
 
-    // Sticky header glass transition
+    // Sticky header glass transition + scroll progress hairline + hero parallax
     const hdr = document.getElementById('siteHeader');
-    const onScrollHeader = () => hdr.classList.toggle('scrolled', window.scrollY > 40);
-    window.addEventListener('scroll', onScrollHeader, { passive: true });
-    onScrollHeader();
+    const scrollBar = document.getElementById('scrollBar');
+    const onScrollChrome = () => {
+      const y = window.scrollY;
+      hdr.classList.toggle('scrolled', y > 40);
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollBar && maxScroll > 0) {
+        scrollBar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, y / maxScroll)) + ')';
+      }
+      if (vid && !reducedMotion && y < window.innerHeight * 1.2) {
+        vid.style.transform = 'scale(1.03) translateY(' + (y * 0.14).toFixed(1) + 'px)';
+      }
+    };
+    window.addEventListener('scroll', onScrollChrome, { passive: true });
+    onScrollChrome();
+
+    // Terminal line-by-line cascade on enter + Replay
+    const termPre = document.querySelector('#pane-0 pre');
+    let termLines = [];
+    if (termPre && !reducedMotion) {
+      const htmlLines = termPre.innerHTML.split('\n');
+      termPre.innerHTML = htmlLines.map(l => '<span class="term-line">' + (l || '&nbsp;') + '</span>').join('');
+      termLines = Array.from(termPre.querySelectorAll('.term-line'));
+    }
+    let termPlayed = false;
+    function replayTerminal() {
+      showTab(0);
+      if (reducedMotion || termLines.length === 0) return;
+      termLines.forEach(l => l.classList.remove('shown'));
+      termLines.forEach((l, i) => {
+        setTimeout(() => l.classList.add('shown'), 65 * i);
+      });
+    }
+    if ('IntersectionObserver' in window && termPre && !reducedMotion) {
+      const tio = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && !termPlayed) {
+          termPlayed = true;
+          replayTerminal();
+          tio.disconnect();
+        }
+      }, { threshold: 0.25 });
+      tio.observe(termPre);
+    }
+
+    // Subtle magnetic hover on primary CTAs (desktop pointer only)
+    if (!reducedMotion && window.matchMedia('(pointer: fine)').matches) {
+      document.querySelectorAll('.hero-cta .btn').forEach(btn => {
+        btn.addEventListener('mousemove', e => {
+          const r = btn.getBoundingClientRect();
+          const dx = ((e.clientX - r.left) / r.width - 0.5) * 8;
+          const dy = ((e.clientY - r.top) / r.height - 0.5) * 6;
+          btn.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + (dy - 1).toFixed(1) + 'px)';
+        });
+        btn.addEventListener('mouseleave', () => { btn.style.transform = ''; });
+      });
+    }
 
     // Orvante scroll-linked word-by-word grey-to-white manifesto reveal
     const manifestoEl = document.getElementById('manifestoText');
