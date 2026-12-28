@@ -3,30 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Castor | Design data management for OpenAccess, built on Git</title>
+  <title>Castor - OpenAccess design management on Git</title>
   <link rel="icon" type="image/svg+xml" href="../assets/castor-mark.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* Hallmark Floor: token-only colors/fonts, overflow-x: clip, focus-visible, reduced-motion, sentence-case untracked labels */
     :root {
       --bg: #fcfcfb;
       --surface: #ffffff;
       --surface-subtle: #f4f3ef;
       --border: #e5e5e0;
-      --border-strong: #cfcfc8;
+      --border-strong: #c9c9c1;
       --ink: #111317;
-      --muted: #525866;
+      --muted: #4f5665;
       --accent: #b84a1b;
-      --accent-hover: #9e3d14;
+      --accent-hover: #9a3c14;
+      --accent-ink: #ffffff;
       --ok: #157347;
-      --warn: #996300;
+      --warn: #8c5a00;
       --err: #b42318;
       --term-bg: #111317;
       --term-surface: #181b21;
       --term-border: #2a2f3a;
       --term-ink: #eceef2;
       --term-muted: #9aa2b1;
+      --term-accent: #f0885a;
+      --term-ok: #4ac285;
+      --term-warn: #e2b14c;
+      --term-err: #f27770;
+      --term-ok-border: rgba(74, 194, 133, 0.42);
+      --term-warn-border: rgba(226, 177, 76, 0.42);
+      --term-accent-border: rgba(240, 136, 90, 0.42);
+      --shadow-win: 0 12px 28px rgba(17, 19, 23, 0.08);
+      --radius: 6px;
+      --radius-sm: 4px;
       --sans: 'IBM Plex Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
       --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
@@ -36,33 +48,52 @@
       --surface: #15181e;
       --surface-subtle: #1b1f27;
       --border: #272c36;
-      --border-strong: #373e4c;
+      --border-strong: #3a4252;
       --ink: #eef0f4;
       --muted: #98a1b0;
       --accent: #e0632f;
       --accent-hover: #f07643;
-      --ok: #2da46e;
-      --warn: #d29922;
-      --err: #e5534b;
+      --accent-ink: #0f1115;
+      --ok: #38b87c;
+      --warn: #e2b14c;
+      --err: #f27770;
       --term-bg: #0a0c0f;
       --term-surface: #11141a;
       --term-border: #252a34;
       --term-ink: #eef0f4;
       --term-muted: #8b94a5;
+      --shadow-win: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
 
-    * { box-sizing: border-box; }
-    body {
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
       margin: 0;
+      overflow-x: clip;
       background: var(--bg);
       color: var(--ink);
       font-family: var(--sans);
-      font-size: 15px;
+      font-size: 16px;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
+
     a { color: inherit; text-decoration: none; }
     code, pre { font-family: var(--mono); }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
 
     .wrap {
       max-width: 1120px;
@@ -70,7 +101,6 @@
       padding: 0 24px;
     }
 
-    /* Header */
     .topbar {
       border-bottom: 1px solid var(--border);
       background: var(--bg);
@@ -78,6 +108,7 @@
       top: 0;
       z-index: 20;
     }
+
     .topbar-inner {
       max-width: 1120px;
       margin: 0 auto;
@@ -87,21 +118,24 @@
       align-items: center;
       gap: 20px;
     }
+
     .brand {
       display: inline-flex;
       align-items: center;
       gap: 10px;
       font-weight: 600;
-      font-size: 15px;
+      font-size: 16px;
     }
+
     .ver {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 12px;
       color: var(--muted);
       padding: 1px 6px;
       border: 1px solid var(--border);
-      border-radius: 3px;
+      border-radius: var(--radius-sm);
     }
+
     .nav-links {
       display: flex;
       align-items: center;
@@ -109,105 +143,118 @@
       font-size: 14px;
       color: var(--muted);
     }
+
     .nav-links a:hover { color: var(--ink); }
-    @media (max-width: 760px) {
+
+    @media (max-width: 780px) {
       .nav-hide { display: none; }
     }
+
     .theme-btn {
-      font-family: var(--mono);
-      font-size: 12px;
-      padding: 5px 10px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 5px 11px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--muted);
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       cursor: pointer;
     }
+
     .theme-btn:hover { color: var(--ink); border-color: var(--border-strong); }
 
-    /* Hero */
     .hero {
-      padding: 56px 0 64px;
+      padding: 52px 0 60px;
       border-bottom: 1px solid var(--border);
       display: grid;
-      grid-template-columns: 1fr 1.08fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
       gap: 44px;
       align-items: start;
     }
+
     @media (max-width: 920px) {
-      .hero { grid-template-columns: 1fr; padding: 40px 0; }
+      .hero { grid-template-columns: minmax(0, 1fr); padding: 36px 0 44px; gap: 32px; }
     }
+
     .hero h1 {
-      margin: 0 0 18px;
+      margin: 0 0 16px;
       font-size: clamp(32px, 4vw, 44px);
-      line-height: 1.14;
+      line-height: 1.12;
       letter-spacing: -0.025em;
       font-weight: 700;
+      overflow-wrap: break-word;
+      min-width: 0;
     }
+
     .hero-lead {
       margin: 0 0 26px;
       color: var(--muted);
-      font-size: 16px;
-      line-height: 1.65;
+      font-size: 17px;
+      line-height: 1.6;
+      max-width: 48ch;
     }
+
     .cta-row {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
+
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 9px 16px;
+      padding: 10px 16px;
       font-size: 14px;
       font-weight: 500;
-      border-radius: 5px;
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--ink);
       cursor: pointer;
     }
+
     .btn:hover { border-color: var(--ink); }
+
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #ffffff;
+      color: var(--accent-ink);
     }
+
     .btn-primary:hover {
       background: var(--accent-hover);
       border-color: var(--accent-hover);
     }
 
-    .meta-strip {
+    .hero-facts {
       display: flex;
-      align-items: center;
-      gap: 14px;
-      padding-top: 20px;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      padding-top: 18px;
       border-top: 1px solid var(--border);
       font-size: 13px;
       color: var(--muted);
     }
-    .meta-strip img {
-      width: 44px;
-      height: 44px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #f5f3ee;
-      object-fit: cover;
+
+    .hero-facts strong {
+      color: var(--ink);
+      font-weight: 500;
     }
 
-    /* Product Window */
     .product-win {
       border: 1px solid var(--term-border);
       background: var(--term-bg);
       color: var(--term-ink);
-      border-radius: 6px;
+      border-radius: var(--radius);
       overflow: hidden;
-      box-shadow: 0 12px 32px rgba(17, 19, 23, 0.08);
+      box-shadow: var(--shadow-win);
+      min-width: 0;
     }
+
     .win-bar {
       display: flex;
       justify-content: space-between;
@@ -215,12 +262,15 @@
       background: var(--term-surface);
       border-bottom: 1px solid var(--term-border);
       padding: 0 12px;
+      gap: 8px;
     }
+
     .win-tabs {
       display: flex;
       gap: 2px;
       overflow-x: auto;
     }
+
     .win-tab {
       background: none;
       border: none;
@@ -232,166 +282,237 @@
       cursor: pointer;
       white-space: nowrap;
     }
+
     .win-tab:hover { color: var(--term-ink); }
+
     .win-tab.active {
       color: var(--term-ink);
       border-bottom-color: var(--accent);
     }
+
     .copy-btn {
       background: none;
       border: 1px solid var(--term-border);
       color: var(--term-muted);
       font-family: var(--mono);
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 3px;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: var(--radius-sm);
       cursor: pointer;
     }
+
     .copy-btn:hover { color: var(--term-ink); border-color: var(--term-muted); }
 
     .win-pane {
       display: none;
       padding: 18px;
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 12.5px;
       line-height: 1.65;
       overflow-x: auto;
-      min-height: 320px;
+      min-height: 310px;
     }
+
     .win-pane.active { display: block; }
-    .win-pane pre {
-      margin: 0;
-      white-space: pre;
-    }
+    .win-pane pre { margin: 0; white-space: pre; }
+
     .c-muted { color: var(--term-muted); }
-    .c-accent { color: #f0885a; }
-    .c-ok { color: #4ac285; }
-    .c-err { color: #f27770; }
+    .c-accent { color: var(--term-accent); }
+    .c-ok { color: var(--term-ok); }
+    .c-err { color: var(--term-err); }
+
+    .pane-label {
+      color: var(--term-muted);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      margin: 0 0 8px;
+    }
 
     .mini-table {
       width: 100%;
       border-collapse: collapse;
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 12px;
     }
+
+    .mini-table + .pane-label { margin-top: 20px; }
+
     .mini-table th, .mini-table td {
       text-align: left;
       padding: 8px 6px;
       border-bottom: 1px solid var(--term-border);
     }
-    .mini-table th { color: var(--term-muted); font-weight: 500; }
+
+    .mini-table th {
+      color: var(--term-muted);
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 12px;
+    }
+
     .pill {
       display: inline-block;
       padding: 1px 6px;
-      border-radius: 3px;
-      font-size: 10px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
       border: 1px solid var(--term-border);
     }
-    .pill-ok { color: #4ac285; border-color: rgba(74, 194, 133, 0.4); }
-    .pill-warn { color: #e2b14c; border-color: rgba(226, 177, 76, 0.4); }
-    .pill-freeze { color: #f0885a; border-color: rgba(240, 136, 90, 0.4); }
 
-    /* Sections */
+    .pill-ok { color: var(--term-ok); border-color: var(--term-ok-border); }
+    .pill-warn { color: var(--term-warn); border-color: var(--term-warn-border); }
+    .pill-freeze { color: var(--term-accent); border-color: var(--term-accent-border); }
+
     section.band {
       padding: 56px 0;
       border-bottom: 1px solid var(--border);
     }
+
     .band-head {
-      max-width: 680px;
+      max-width: 64ch;
       margin-bottom: 28px;
     }
+
     .band-head h2 {
       margin: 0 0 10px;
       font-size: 26px;
       letter-spacing: -0.02em;
       font-weight: 600;
+      overflow-wrap: break-word;
+      min-width: 0;
     }
+
     .band-head p {
       margin: 0;
       color: var(--muted);
-      font-size: 15px;
+      font-size: 16px;
     }
 
     .diagram-box {
       border: 1px solid var(--border);
       background: var(--surface);
-      border-radius: 6px;
+      border-radius: var(--radius);
       padding: 20px;
       margin-bottom: 28px;
       overflow-x: auto;
     }
 
+    .diagram-svg {
+      min-width: 680px;
+      width: 100%;
+      display: block;
+    }
+
+    .svg-box { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+    .svg-box-subtle { fill: none; stroke: var(--border); stroke-width: 1; }
+    .svg-box-accent { fill: none; stroke: var(--accent); stroke-width: 1.25; }
+    .svg-box-ok { fill: none; stroke: var(--ok); stroke-width: 1.25; }
+    .svg-line-accent { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+    .svg-line-ok { fill: none; stroke: var(--ok); stroke-width: 1.5; }
+    .svg-title { fill: var(--ink); font-family: var(--sans); font-size: 12px; font-weight: 600; }
+    .svg-title-accent { fill: var(--accent); font-family: var(--sans); font-size: 12px; font-weight: 600; }
+    .svg-title-ok { fill: var(--ok); font-family: var(--sans); font-size: 12px; font-weight: 600; }
+    .svg-mono { fill: var(--ink); font-family: var(--mono); font-size: 11px; }
+    .svg-muted { fill: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+    .svg-ok { fill: var(--ok); font-family: var(--mono); font-size: 10.5px; }
+    .svg-accent { fill: var(--accent); font-family: var(--mono); font-size: 10.5px; }
+
     .notes-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
     }
+
     @media (max-width: 820px) {
-      .notes-grid { grid-template-columns: 1fr; }
+      .notes-grid { grid-template-columns: minmax(0, 1fr); }
     }
+
     .note h3 {
       margin: 0 0 8px;
       font-size: 16px;
       font-weight: 600;
     }
+
     .note p {
       margin: 0;
       color: var(--muted);
-      font-size: 14px;
-      line-height: 1.65;
+      font-size: 15px;
+      line-height: 1.6;
     }
 
-    /* Comparison Table */
     .table-wrap {
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: var(--radius);
       background: var(--surface);
       overflow-x: auto;
     }
+
+    .table-wrap + .code-block { margin-top: 20px; }
+
     table.cmp {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13px;
+      font-size: 14px;
     }
+
     table.cmp th, table.cmp td {
       text-align: left;
       padding: 12px 14px;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
     }
+
     table.cmp th {
       background: var(--surface-subtle);
       font-weight: 600;
-      font-size: 12px;
+      font-size: 13px;
       color: var(--ink);
     }
+
     table.cmp tr:last-child td { border-bottom: none; }
     table.cmp td:first-child { font-weight: 500; white-space: nowrap; }
 
-    /* Virtuoso Split */
+    .dl-link { color: var(--accent); }
+    .dl-link:hover { text-decoration: underline; }
+
     .two-col {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 28px;
       align-items: start;
     }
+
     @media (max-width: 820px) {
-      .two-col { grid-template-columns: 1fr; }
+      .two-col { grid-template-columns: minmax(0, 1fr); }
     }
+
+    .subhead {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .plain-list {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.75;
+    }
+
     .code-block {
       background: var(--term-bg);
       color: var(--term-ink);
       border: 1px solid var(--term-border);
-      border-radius: 6px;
+      border-radius: var(--radius);
       padding: 16px;
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 13px;
       line-height: 1.65;
       overflow-x: auto;
       margin: 0;
     }
 
-    /* Footer */
     footer {
       padding: 32px 0 48px;
       display: flex;
@@ -399,14 +520,16 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 16px;
-      font-size: 13px;
+      font-size: 14px;
       color: var(--muted);
     }
+
     .foot-links {
       display: flex;
       gap: 20px;
       flex-wrap: wrap;
     }
+
     .foot-links a:hover { color: var(--ink); text-decoration: underline; }
   </style>
 </head>
@@ -418,14 +541,14 @@
         <span>Castor</span>
         <span class="ver">1.0.0</span>
       </a>
-      <nav class="nav-links">
-        <a class="nav-hide" href="#disk-layout">Disk Layout</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-hide" href="#disk-layout">Disk layout</a>
         <a class="nav-hide" href="#comparison">Tradeoffs</a>
         <a class="nav-hide" href="#virtuoso">Virtuoso SKILL</a>
         <a class="nav-hide" href="#downloads">Downloads</a>
         <a href="../docs/quick-start.md">Docs</a>
         <a href="https://github.com/castor-eda/castor">GitHub</a>
-        <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">Dark</button>
+        <button class="theme-btn" type="button" onclick="toggleTheme()" id="themeBtn">Dark</button>
       </nav>
     </div>
   </header>
@@ -433,30 +556,27 @@
   <main class="wrap">
     <section class="hero">
       <div>
-        <h1>Design data management for OpenAccess, built on Git.</h1>
-        <p class="hero-lead">Castor adds atomic cellview locking, a shared hardlink cache, and IP release tracking on top of standard Git repositories. It compiles to two static Go binaries and works alongside Cadence Virtuoso, Xschem, Magic, and KLayout.</p>
+        <h1>OpenAccess design management, built on Git.</h1>
+        <p class="hero-lead">Atomic cellview locking, a 2-tier hardlink cache, and IP release gates in two static Go binaries for Virtuoso and open EDA.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="#downloads">Download 1.0.0</a>
-          <a class="btn" href="../docs/quick-start.md">Quick Start</a>
-          <a class="btn" href="https://github.com/castor-eda/castor">Source on GitHub</a>
+          <a class="btn" href="../docs/quick-start.md">Quick start</a>
         </div>
-        <div class="meta-strip">
-          <img src="../assets/castor-mascot.png" alt="Castor mascot" onerror="this.src='../assets/castor-mark.svg'">
-          <div>
-            <div style="color:var(--ink);font-weight:500;">Apache-2.0 · Go 1.25 (CGO_ENABLED=0)</div>
-            <div>Prebuilt binaries for Linux amd64/arm64 and macOS arm64.</div>
-          </div>
+        <div class="hero-facts">
+          <span><strong>Apache-2.0</strong> license</span>
+          <span><strong>Go 1.25</strong> static binaries</span>
+          <span>Linux amd64/arm64, macOS arm64</span>
         </div>
       </div>
 
       <div class="product-win">
         <div class="win-bar">
-          <div class="win-tabs">
-            <button class="win-tab active" onclick="showTab(0)">Terminal</button>
-            <button class="win-tab" onclick="showTab(1)">castor.yaml &amp; cds.lib</button>
-            <button class="win-tab" onclick="showTab(2)">castord UI</button>
+          <div class="win-tabs" role="tablist" aria-label="Castor views">
+            <button class="win-tab active" type="button" role="tab" aria-selected="true" onclick="showTab(0)">Terminal</button>
+            <button class="win-tab" type="button" role="tab" aria-selected="false" onclick="showTab(1)">castor.yaml &amp; cds.lib</button>
+            <button class="win-tab" type="button" role="tab" aria-selected="false" onclick="showTab(2)">castord UI</button>
           </div>
-          <button class="copy-btn" onclick="copyPane()">Copy</button>
+          <button class="copy-btn" type="button" onclick="copyPane()">Copy</button>
         </div>
 
         <div class="win-pane active" id="pane-0">
@@ -506,8 +626,8 @@ ips:
         </div>
 
         <div class="win-pane" id="pane-2">
-          <div style="color:var(--term-muted);margin-bottom:10px;font-size:11px;">ACTIVE CELLVIEW LOCKS (castord :8420)</div>
-          <table class="mini-table" style="margin-bottom:20px;">
+          <p class="pane-label">Active cellview locks (castord :8420)</p>
+          <table class="mini-table">
             <thead>
               <tr><th>Target</th><th>Owner</th><th>Host</th><th>Age</th></tr>
             </thead>
@@ -517,7 +637,7 @@ ips:
             </tbody>
           </table>
 
-          <div style="color:var(--term-muted);margin-bottom:10px;font-size:11px;">IP CATALOG &amp; RELEASE GATES</div>
+          <p class="pane-label">IP catalog and release gates</p>
           <table class="mini-table">
             <thead>
               <tr><th>IP</th><th>Version</th><th>State</th><th>Commit</th></tr>
@@ -535,50 +655,50 @@ ips:
     <section id="disk-layout" class="band">
       <div class="band-head">
         <h2>How workspaces work on disk</h2>
-        <p>OpenAccess breaks if individual cellview files or folders are symbolic links. Castor keeps read-only PDKs directly in the shared cache, and populates editable IPs with read-only hardlinks that split only on checkout.</p>
+        <p>OpenAccess breaks when individual cellview files or folders are symbolic links. Castor points read-only PDKs straight to the shared cache in <code>cds.lib</code>, and populates editable IPs with 0444 hardlinks that split only on checkout.</p>
       </div>
 
       <div class="diagram-box">
-        <svg viewBox="0 0 960 210" width="100%" style="min-width:680px;display:block;" aria-label="Castor 2-tier cache and copy-on-write diagram">
-          <rect x="10" y="18" width="270" height="172" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.22"/>
-          <text x="26" y="42" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">SHARED CACHE (~/.castor/cache)</text>
-          <rect x="26" y="58" width="238" height="44" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.18"/>
-          <text x="36" y="77" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pdk_base</text>
-          <text x="36" y="93" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="10">files: 0444 read-only</text>
-          <rect x="26" y="118" width="238" height="54" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.18"/>
-          <text x="36" y="138" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">snapshots/&lt;hash&gt;/pll_core</text>
-          <text x="36" y="155" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="10">layout.oa (inode #88412, 0444)</text>
+        <svg class="diagram-svg" viewBox="0 0 960 210" aria-label="Castor 2-tier cache and copy-on-write diagram">
+          <rect class="svg-box" x="10" y="18" width="270" height="172" rx="4"/>
+          <text class="svg-title" x="26" y="42">Shared cache (~/.castor/cache)</text>
+          <rect class="svg-box-subtle" x="26" y="58" width="238" height="44" rx="3"/>
+          <text class="svg-mono" x="36" y="77">snapshots/&lt;hash&gt;/pdk_base</text>
+          <text class="svg-ok" x="36" y="93">files: 0444 read-only</text>
+          <rect class="svg-box-subtle" x="26" y="118" width="238" height="54" rx="3"/>
+          <text class="svg-mono" x="36" y="138">snapshots/&lt;hash&gt;/pll_core</text>
+          <text class="svg-ok" x="36" y="155">layout.oa (inode #88412, 0444)</text>
 
-          <path d="M264 80 L368 62" fill="none" stroke="#b84a1b" stroke-width="1.6"/>
-          <text x="284" y="61" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="10">cds.lib DEFINE</text>
+          <path class="svg-line-accent" d="M264 80 L368 62"/>
+          <text class="svg-accent" x="284" y="61">cds.lib DEFINE</text>
 
-          <path d="M264 145 L368 145" fill="none" stroke="#157347" stroke-width="1.6"/>
-          <text x="278" y="136" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="10">hardlink (0444)</text>
+          <path class="svg-line-ok" d="M264 145 L368 145"/>
+          <text class="svg-ok" x="278" y="136">hardlink (0444)</text>
 
-          <rect x="368" y="18" width="290" height="74" rx="4" fill="none" stroke="#b84a1b" stroke-opacity="0.65"/>
-          <text x="384" y="42" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">TIER 1 · READONLY (cds.lib)</text>
-          <text x="384" y="62" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">DEFINE pdk_devices &lt;cache&gt;/...</text>
-          <text x="384" y="78" fill="currentColor" opacity="0.7" font-family="IBM Plex Mono, monospace" font-size="10">0 bytes duplicated in workspace</text>
+          <rect class="svg-box-accent" x="368" y="18" width="290" height="74" rx="4"/>
+          <text class="svg-title-accent" x="384" y="42">Tier 1, readonly (cds.lib)</text>
+          <text class="svg-mono" x="384" y="62">DEFINE pdk_devices &lt;cache&gt;/...</text>
+          <text class="svg-muted" x="384" y="78">0 bytes duplicated in workspace</text>
 
-          <rect x="368" y="110" width="290" height="80" rx="4" fill="none" stroke="#157347" stroke-opacity="0.65"/>
-          <text x="384" y="134" fill="#157347" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">TIER 2 · EDITABLE WORKTREE</text>
-          <text x="384" y="154" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11">ips/pll_core/oa/pll_analog/vco/layout</text>
-          <text x="384" y="172" fill="currentColor" opacity="0.7" font-family="IBM Plex Mono, monospace" font-size="10">unlocked: inode #88412 (0444)</text>
+          <rect class="svg-box-ok" x="368" y="110" width="290" height="80" rx="4"/>
+          <text class="svg-title-ok" x="384" y="134">Tier 2, editable worktree</text>
+          <text class="svg-mono" x="384" y="154">ips/pll_core/oa/pll_analog/vco/layout</text>
+          <text class="svg-muted" x="384" y="172">unlocked: inode #88412 (0444)</text>
 
-          <path d="M658 150 L728 150" fill="none" stroke="#b84a1b" stroke-width="1.6"/>
-          <text x="665" y="140" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="10">castor co</text>
+          <path class="svg-line-accent" d="M658 150 L728 150"/>
+          <text class="svg-accent" x="665" y="140">castor co</text>
 
-          <rect x="728" y="110" width="222" height="80" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
-          <text x="742" y="134" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">COPY-ON-WRITE CHECKOUT</text>
-          <text x="742" y="154" fill="#b84a1b" font-family="IBM Plex Mono, monospace" font-size="11">new inode #91047 (0644)</text>
-          <text x="742" y="172" fill="currentColor" opacity="0.7" font-family="IBM Plex Mono, monospace" font-size="10">cache #88412 stays untouched</text>
+          <rect class="svg-box" x="728" y="110" width="222" height="80" rx="4"/>
+          <text class="svg-title" x="742" y="134">Copy-on-write checkout</text>
+          <text class="svg-accent" x="742" y="154">new inode #91047 (0644)</text>
+          <text class="svg-muted" x="742" y="172">cache #88412 stays untouched</text>
         </svg>
       </div>
 
       <div class="notes-grid">
         <div class="note">
           <h3>Atomic cellview locks</h3>
-          <p>When a designer runs <code>castor co</code>, Castor verifies the local clone is not behind <code>origin</code>, acquires a lock for the cellview directory, and splits hardlinks via atomic rename. On <code>--all-views</code>, a lock conflict on one view rolls back the rest.</p>
+          <p><code>castor co</code> checks that the local clone is not behind <code>origin</code>, locks the cellview directory, and splits hardlinks via atomic rename. With <code>--all-views</code>, a lock conflict on one view rolls back the rest.</p>
         </div>
         <div class="note">
           <h3>OpenAccess hygiene</h3>
@@ -586,7 +706,7 @@ ips:
         </div>
         <div class="note">
           <h3>Release gates and freeze</h3>
-          <p>Lead engineers promote IP tags through seven states from <code>DRAFT</code> to immutable <code>FROZEN</code>. Before tapeout, <code>castor release freeze</code> verifies clean trees and writes a SHA-256 seal across all tracked files.</p>
+          <p>Leads promote IP tags through seven states from <code>DRAFT</code> to immutable <code>FROZEN</code>. Before tapeout, <code>castor release freeze</code> verifies clean trees and writes a SHA-256 seal across all tracked files.</p>
         </div>
       </div>
     </section>
@@ -594,7 +714,7 @@ ips:
     <section id="comparison" class="band">
       <div class="band-head">
         <h2>Comparison and tradeoffs</h2>
-        <p>Castor targets small-to-mid analog, mixed-signal, and open-silicon teams that want Git-native design management without five-figure license bills. Here is where it fits and what it intentionally trades off.</p>
+        <p>Castor targets small-to-mid analog, mixed-signal, and open-silicon teams that want Git-native design management without commercial per-seat licensing.</p>
       </div>
 
       <div class="table-wrap">
@@ -605,7 +725,7 @@ ips:
               <th>Plain Git + LFS</th>
               <th>Castor (LFS mode)</th>
               <th>Castor (castord mode)</th>
-              <th>Commercial DM Suites</th>
+              <th>Commercial DM suites</th>
             </tr>
           </thead>
           <tbody>
@@ -634,8 +754,8 @@ ips:
               <td>Server &amp; scale model</td>
               <td>Any Git host</td>
               <td>Any Git host (zero server)</td>
-              <td>Single SQLite WAL binary (keep DB on local SSD, not NFS)</td>
-              <td>Multi-site distributed P4/Postgres clusters</td>
+              <td>Single SQLite WAL binary (local SSD, never NFS)</td>
+              <td>Multi-site distributed clusters</td>
             </tr>
             <tr>
               <td>IP catalog &amp; where-used</td>
@@ -665,13 +785,13 @@ ips:
 
     <section id="virtuoso" class="band">
       <div class="band-head">
-        <h2>Cadence Virtuoso and Open-EDA integration</h2>
+        <h2>Cadence Virtuoso and open EDA integration</h2>
         <p>Castor uses Cadence's public SKILL APIs calling <code>castor --json</code> over <code>ipcBeginProcess</code>, so no proprietary C-GDM library is required. It also tracks <code>*.sch</code>, <code>*.sym</code>, <code>*.mag</code>, <code>*.gds</code>, and <code>*.oas</code> files for Xschem, Magic, and KLayout.</p>
       </div>
 
       <div class="two-col">
         <div>
-          <h3 style="margin-top:0;font-size:16px;">Load in .cdsinit</h3>
+          <h3 class="subhead">Load in .cdsinit</h3>
           <pre class="code-block">let((csSkillDir)
     csSkillDir = "/path/to/castor/integrations/virtuoso"
     loadi(strcat(csSkillDir "/castor.il"))
@@ -679,8 +799,8 @@ ips:
 )</pre>
         </div>
         <div>
-          <h3 style="margin-top:0;font-size:16px;">Included SKILL integration</h3>
-          <ul style="margin:0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.8;">
+          <h3 class="subhead">Included SKILL integration</h3>
+          <ul class="plain-list">
             <li><code>cdsLibMgr.il</code> registers Check Out, Check In, Cancel Checkout, CellView History, Show Active Locks, and Update Workspace on cellviews.</li>
             <li><code>triggers.il</code> binds <code>PreAutoCheckOut</code> so opening a read-only view for edit acquires the lock automatically or displays who holds it.</li>
             <li><code>castor.il</code> prompts for a commit message via <code>hiCreateAppForm</code> and drains IPC output safely before waiting for exit status.</li>
@@ -692,41 +812,41 @@ ips:
     <section id="downloads" class="band">
       <div class="band-head">
         <h2>Downloads (1.0.0)</h2>
-        <p>Static <code>CGO_ENABLED=0</code> binaries built by GitHub Actions and verified with <code>SHA256SUMS.txt</code>.</p>
+        <p>Static <code>CGO_ENABLED=0</code> binaries built by GitHub Actions and verified against <code>SHA256SUMS.txt</code>.</p>
       </div>
 
-      <div class="table-wrap" style="margin-bottom:20px;">
+      <div class="table-wrap">
         <table class="cmp">
           <thead>
             <tr>
               <th>Platform</th>
               <th>CLI</th>
-              <th>Control Plane Server</th>
+              <th>Control plane server</th>
               <th>Notes</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>linux/amd64</td>
-              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-amd64">castor-linux-amd64</a></td>
-              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-amd64">castord-linux-amd64</a></td>
+              <td><a class="dl-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-amd64">castor-linux-amd64</a></td>
+              <td><a class="dl-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-amd64">castord-linux-amd64</a></td>
               <td>Static ELF binary</td>
             </tr>
             <tr>
               <td>linux/arm64</td>
-              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-arm64">castor-linux-arm64</a></td>
-              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-arm64">castord-linux-arm64</a></td>
+              <td><a class="dl-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-linux-arm64">castor-linux-arm64</a></td>
+              <td><a class="dl-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-linux-arm64">castord-linux-arm64</a></td>
               <td>Static ELF binary</td>
             </tr>
             <tr>
               <td>darwin/arm64</td>
-              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-darwin-arm64">castor-darwin-arm64</a></td>
-              <td><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-darwin-arm64">castord-darwin-arm64</a></td>
+              <td><a class="dl-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castor-darwin-arm64">castor-darwin-arm64</a></td>
+              <td><a class="dl-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/castord-darwin-arm64">castord-darwin-arm64</a></td>
               <td>Apple Silicon macOS</td>
             </tr>
             <tr>
               <td>checksums</td>
-              <td colspan="2"><a style="color:var(--accent);" href="https://github.com/castor-eda/castor/releases/download/1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a></td>
+              <td colspan="2"><a class="dl-link" href="https://github.com/castor-eda/castor/releases/download/1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a></td>
               <td>SHA-256 verification</td>
             </tr>
           </tbody>
@@ -738,13 +858,13 @@ castor version &amp;&amp; castor doctor</pre>
     </section>
 
     <footer>
-      <span>Castor 1.0.0 · Apache-2.0 License</span>
+      <span>Castor 1.0.0 (Apache-2.0)</span>
       <div class="foot-links">
         <a href="https://github.com/castor-eda/castor">GitHub</a>
-        <a href="../docs/quick-start.md">Quick Start</a>
-        <a href="../docs/designer-guide.md">Designer Guide</a>
-        <a href="../docs/lead-guide.md">Lead Guide</a>
-        <a href="../docs/admin-security.md">Admin &amp; Security</a>
+        <a href="../docs/quick-start.md">Quick start</a>
+        <a href="../docs/designer-guide.md">Designer guide</a>
+        <a href="../docs/lead-guide.md">Lead guide</a>
+        <a href="../docs/admin-security.md">Admin &amp; security</a>
         <a href="../docs/faq.md">FAQ</a>
       </div>
     </footer>
@@ -752,7 +872,10 @@ castor version &amp;&amp; castor doctor</pre>
 
   <script>
     function showTab(idx) {
-      document.querySelectorAll('.win-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+      document.querySelectorAll('.win-tab').forEach((b, i) => {
+        b.classList.toggle('active', i === idx);
+        b.setAttribute('aria-selected', String(i === idx));
+      });
       document.querySelectorAll('.win-pane').forEach((p, i) => p.classList.toggle('active', i === idx));
     }
 

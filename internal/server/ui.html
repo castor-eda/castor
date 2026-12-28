@@ -1,64 +1,81 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Castor Control Plane</title>
   <style>
+    /* Hallmark Floor: token-only colors/fonts, overflow-x: clip, focus-visible, reduced-motion, sentence-case untracked labels */
     :root {
-      --bg: #0c0d0e;
-      --bg-grid: #15181c;
-      --panel: #121417;
-      --panel-2: #181b20;
-      --border: #262b33;
-      --border-strong: #353c47;
-      --text: #f0eee9;
-      --muted: #8b93a0;
-      --copper: #d9531e;
-      --copper-dim: rgba(217, 83, 30, 0.14);
-      --emerald: #1b8a5a;
-      --emerald-dim: rgba(27, 138, 90, 0.15);
-      --amber: #c4841d;
-      --amber-dim: rgba(196, 132, 29, 0.15);
-      --crimson: #d63b3b;
-      --crimson-dim: rgba(214, 59, 59, 0.15);
+      --bg: #fcfcfb;
+      --panel: #ffffff;
+      --panel-2: #f4f3ef;
+      --border: #e5e5e0;
+      --border-strong: #c9c9c1;
+      --text: #111317;
+      --muted: #4f5665;
+      --copper: #b84a1b;
+      --copper-hover: #9a3c14;
+      --copper-ink: #ffffff;
+      --copper-dim: rgba(184, 74, 27, 0.1);
+      --emerald: #157347;
+      --emerald-dim: rgba(21, 115, 71, 0.1);
+      --amber: #8c5a00;
+      --amber-dim: rgba(140, 90, 0, 0.12);
+      --crimson: #b42318;
+      --crimson-dim: rgba(180, 35, 24, 0.1);
+      --backdrop: rgba(17, 19, 23, 0.45);
+      --radius: 6px;
+      --radius-sm: 4px;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     }
-    html[data-theme="light"] {
-      --bg: #f5f3ee;
-      --bg-grid: #eae6dc;
-      --panel: #fbfaf7;
-      --panel-2: #f0ede5;
-      --border: #dad5c9;
-      --border-strong: #bfb9ab;
-      --text: #141414;
-      --muted: #616773;
-      --copper: #c84614;
-      --copper-dim: rgba(200, 70, 20, 0.1);
-      --emerald: #14754b;
-      --emerald-dim: rgba(20, 117, 75, 0.1);
-      --amber: #a86b0d;
-      --amber-dim: rgba(168, 107, 13, 0.12);
-      --crimson: #c22b2b;
-      --crimson-dim: rgba(194, 43, 43, 0.1);
+    html[data-theme="dark"] {
+      --bg: #0f1115;
+      --panel: #15181e;
+      --panel-2: #1b1f27;
+      --border: #272c36;
+      --border-strong: #3a4252;
+      --text: #eef0f4;
+      --muted: #98a1b0;
+      --copper: #e0632f;
+      --copper-hover: #f07643;
+      --copper-ink: #0f1115;
+      --copper-dim: rgba(224, 99, 47, 0.14);
+      --emerald: #38b87c;
+      --emerald-dim: rgba(56, 184, 124, 0.15);
+      --amber: #e2b14c;
+      --amber-dim: rgba(226, 177, 76, 0.15);
+      --crimson: #f27770;
+      --crimson-dim: rgba(242, 119, 112, 0.15);
+      --backdrop: rgba(0, 0, 0, 0.6);
     }
-    * { box-sizing: border-box; }
-    body {
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
       margin: 0;
-      background-color: var(--bg);
-      background-image:
-        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
-      background-size: 48px 48px;
+      overflow-x: clip;
+      background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      font-size: 13px;
-      line-height: 1.45;
+      font-size: 14px;
+      line-height: 1.5;
       min-height: 100vh;
     }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--copper);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
     .shell {
-      max-width: 1360px;
+      max-width: 1320px;
       margin: 0 auto;
       padding: 20px 24px 48px;
     }
@@ -68,54 +85,46 @@
       align-items: center;
       gap: 16px;
       flex-wrap: wrap;
-      padding: 12px 16px;
+      padding: 14px 18px;
       background: var(--panel);
       border: 1px solid var(--border);
-      position: relative;
+      border-radius: var(--radius);
       margin-bottom: 16px;
     }
-    .fiducial {
-      position: relative;
-    }
-    .fiducial::before, .fiducial::after {
-      content: "+";
-      position: absolute;
-      font-family: var(--mono);
-      font-size: 10px;
-      line-height: 1;
-      color: var(--copper);
-      pointer-events: none;
-    }
-    .fiducial::before { top: -5px; left: -4px; }
-    .fiducial::after { bottom: -5px; right: -4px; }
 
     .brand {
       display: flex;
       align-items: center;
       gap: 12px;
     }
-    .brand-title {
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--copper);
+      background: var(--panel-2);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      color: var(--copper);
+    }
+    .brand-title {
+      font-weight: 600;
       font-size: 15px;
-      text-transform: uppercase;
+      color: var(--text);
     }
     .brand-sub {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 12px;
       color: var(--muted);
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
     }
-    .pulse {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--emerald);
-      display: inline-block;
-    }
-    .pulse.down { background: var(--crimson); }
+    .pulse { display: none; }
+    .pulse.down + #healthText { color: var(--crimson); }
 
     .actions {
       display: flex;
@@ -130,20 +139,20 @@
     }
     .search-wrap input {
       width: 260px;
-      padding: 6px 32px 6px 10px;
+      padding: 7px 32px 7px 10px;
       background: var(--bg);
       border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
       color: var(--text);
       font-family: var(--mono);
       font-size: 12px;
-      outline: none;
     }
-    .search-wrap input:focus { border-color: var(--copper); }
     .kbd {
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 11px;
       color: var(--muted);
       border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
       padding: 1px 5px;
       background: var(--panel-2);
     }
@@ -153,30 +162,35 @@
       pointer-events: none;
     }
     .btn {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
       color: var(--text);
-      padding: 6px 11px;
-      font-family: var(--mono);
-      font-size: 11px;
+      padding: 6px 12px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
-    .btn:hover { border-color: var(--copper); }
+    .btn:hover { border-color: var(--text); }
     .btn-primary {
       background: var(--copper);
       border-color: var(--copper);
-      color: #ffffff;
+      color: var(--copper-ink);
     }
-    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:hover {
+      background: var(--copper-hover);
+      border-color: var(--copper-hover);
+    }
     .btn-danger {
       color: var(--crimson);
       border-color: var(--border);
       background: transparent;
-      padding: 3px 8px;
-      font-size: 11px;
+      padding: 4px 9px;
+      font-size: 12px;
     }
     .btn-danger:hover {
       border-color: var(--crimson);
@@ -185,37 +199,36 @@
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       border: 1px solid var(--border);
+      border-radius: var(--radius);
       background: var(--panel);
       margin-bottom: 16px;
+      overflow: hidden;
     }
     @media (max-width: 800px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .kpi {
-      padding: 14px 16px;
+      padding: 14px 18px;
       border-right: 1px solid var(--border);
     }
     .kpi:last-child { border-right: none; }
     .kpi-label {
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: 0.1em;
+      font-size: 12px;
       color: var(--muted);
-      text-transform: uppercase;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
     .kpi-val {
       font-family: var(--mono);
       font-size: 24px;
-      font-weight: 700;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
     .tabs {
       display: flex;
-      gap: 0;
+      gap: 4px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 16px;
       flex-wrap: wrap;
@@ -223,11 +236,12 @@
     .tab {
       background: transparent;
       border: 1px solid transparent;
-      border-bottom: none;
+      border-bottom: 2px solid transparent;
       color: var(--muted);
-      padding: 9px 16px;
-      font-family: var(--mono);
-      font-size: 12px;
+      padding: 9px 14px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -235,16 +249,16 @@
     }
     .tab:hover { color: var(--text); }
     .tab.active {
-      background: var(--panel);
       color: var(--text);
-      border-color: var(--border);
-      border-top: 2px solid var(--copper);
+      border-bottom-color: var(--copper);
       margin-bottom: -1px;
     }
 
     .panel {
       background: var(--panel);
       border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
       display: none;
     }
     .panel.active { display: block; }
@@ -258,10 +272,7 @@
       flex-wrap: wrap;
     }
     .panel-title {
-      font-family: var(--mono);
-      font-size: 12px;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font-size: 14px;
       font-weight: 600;
     }
 
@@ -272,14 +283,14 @@
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 12.5px;
       vertical-align: middle;
     }
     th {
       color: var(--muted);
-      font-size: 10px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
       background: var(--panel-2);
     }
     tr:last-child td { border-bottom: none; }
@@ -290,7 +301,7 @@
       border: none;
       color: var(--text);
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 12.5px;
       padding: 0;
       cursor: pointer;
       text-align: left;
@@ -300,10 +311,10 @@
     .tag {
       display: inline-block;
       padding: 2px 7px;
-      font-size: 10px;
+      font-size: 11px;
       font-family: var(--mono);
       border: 1px solid var(--border);
-      letter-spacing: 0.04em;
+      border-radius: var(--radius-sm);
     }
     .tag-warn { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
     .tag-ok { color: var(--emerald); border-color: var(--emerald); background: var(--emerald-dim); }
@@ -319,6 +330,7 @@
       width: 14px;
       height: 5px;
       background: var(--border);
+      border-radius: 1px;
     }
     .fsm-pip.done { background: var(--emerald); }
     .fsm-pip.frozen { background: var(--copper); }
@@ -335,8 +347,9 @@
     .ip-pill {
       padding: 4px 10px;
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 12px;
       border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
       background: var(--panel);
       color: var(--muted);
       cursor: pointer;
@@ -350,7 +363,7 @@
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.55);
+      background: var(--backdrop);
       display: none;
       justify-content: flex-end;
       z-index: 50;
@@ -369,66 +382,51 @@
     }
     .drawer h3 {
       margin: 0;
-      font-family: var(--mono);
-      font-size: 14px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      font-size: 15px;
+      font-weight: 600;
       padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label {
-      font-family: var(--mono);
-      font-size: 10px;
+      font-size: 12px;
+      font-weight: 500;
       color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
     }
     .field input, .field select {
       background: var(--bg);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
       color: var(--text);
       padding: 7px 9px;
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 12.5px;
     }
     .banner {
       padding: 9px 12px;
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 12px;
       border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
       display: none;
       margin-bottom: 12px;
     }
     .banner.show { display: block; }
     .banner.err { color: var(--crimson); border-color: var(--crimson); background: var(--crimson-dim); }
     .banner.ok { color: var(--emerald); border-color: var(--emerald); background: var(--emerald-dim); }
-    .empty { padding: 24px 16px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+    .empty { padding: 24px 16px; color: var(--muted); font-family: var(--mono); font-size: 12.5px; }
   </style>
 </head>
 <body>
   <div class="shell">
-    <header class="topbar fiducial">
+    <header class="topbar">
       <div class="brand">
-        <svg width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect x="6" y="6" width="52" height="52" rx="6" fill="#0C0D0E" stroke="#D9531E" stroke-width="2.5"/>
-          <path d="M18 6V2M28 6V2M36 6V2M46 6V2M18 62V58M28 62V58M36 62V58M46 62V58M2 18H6M2 28H6M2 36H6M2 46H6M58 18H62M58 28H62M58 36H62M58 46H62" stroke="#D9531E" stroke-width="2" stroke-linecap="square"/>
-          <circle cx="22" cy="24" r="5" fill="#8C5230"/>
-          <circle cx="42" cy="24" r="5" fill="#8C5230"/>
-          <rect x="17" y="19" width="30" height="24" rx="12" fill="#A3643B"/>
-          <circle cx="26" cy="29" r="2.2" fill="#0C0D0E"/>
-          <circle cx="38" cy="29" r="2.2" fill="#0C0D0E"/>
-          <path d="M29 34L32 37L35 34Z" fill="#0C0D0E"/>
-          <rect x="28" y="38" width="3.5" height="6" rx="0.8" fill="#F5F3EE"/>
-          <rect x="32.5" y="38" width="3.5" height="6" rx="0.8" fill="#F5F3EE"/>
-          <rect x="22" y="47" width="20" height="7" rx="2" fill="#D9531E"/>
-        </svg>
+        <div class="brand-mark" aria-hidden="true">C</div>
         <div>
-          <div class="brand-title">Castor Control Plane</div>
+          <div class="brand-title">Castor control plane</div>
           <div class="brand-sub">
             <span id="healthDot" class="pulse"></span>
             <span id="healthText">online</span>
-            <span>//</span>
             <span id="lastSync">syncing</span>
           </div>
         </div>
@@ -439,43 +437,43 @@
           <input id="filter" type="text" placeholder="Filter cellview, IP, owner...">
           <span class="kbd">/</span>
         </div>
-        <button class="btn" onclick="openDrawer('tokens')" title="Configure session tokens">Tokens</button>
-        <button class="btn" onclick="toggleTheme()" title="Toggle theme">Theme <span class="kbd">T</span></button>
-        <button class="btn" onclick="refresh()" title="Refresh now">Sync <span class="kbd">R</span></button>
+        <button class="btn" type="button" onclick="openDrawer('tokens')" title="Configure session tokens">Tokens</button>
+        <button class="btn" type="button" onclick="toggleTheme()" title="Toggle theme">Theme <span class="kbd">T</span></button>
+        <button class="btn" type="button" onclick="refresh()" title="Refresh now">Sync <span class="kbd">R</span></button>
       </div>
     </header>
 
     <div id="globalBanner" class="banner"></div>
 
-    <section class="kpi-grid fiducial">
+    <section class="kpi-grid">
       <div class="kpi">
-        <div class="kpi-label">Active Locks</div>
+        <div class="kpi-label">Active locks</div>
         <div class="kpi-val" id="kpiLocks">0</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Catalog Releases</div>
+        <div class="kpi-label">Catalog releases</div>
         <div class="kpi-val" id="kpiCatalog">0</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Frozen Releases</div>
+        <div class="kpi-label">Frozen releases</div>
         <div class="kpi-val" id="kpiFrozen">0</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Tracked Projects</div>
+        <div class="kpi-label">Tracked projects</div>
         <div class="kpi-val" id="kpiProjects">0</div>
       </div>
     </section>
 
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="locks" onclick="setTab('locks')">Active Locks <span class="kbd">1</span></button>
-      <button class="tab" data-tab="catalog" onclick="setTab('catalog')">IP Catalog &amp; FSM <span class="kbd">2</span></button>
-      <button class="tab" data-tab="where" onclick="setTab('where')">Where-Used <span class="kbd">3</span></button>
-      <button class="tab" data-tab="audit" onclick="setTab('audit')">Audit Trail <span class="kbd">4</span></button>
+      <button class="tab active" type="button" data-tab="locks" onclick="setTab('locks')">Active locks <span class="kbd">1</span></button>
+      <button class="tab" type="button" data-tab="catalog" onclick="setTab('catalog')">IP catalog &amp; FSM <span class="kbd">2</span></button>
+      <button class="tab" type="button" data-tab="where" onclick="setTab('where')">Where-used <span class="kbd">3</span></button>
+      <button class="tab" type="button" data-tab="audit" onclick="setTab('audit')">Audit trail <span class="kbd">4</span></button>
     </nav>
 
     <section id="sec-locks" class="panel active">
       <div class="panel-head">
-        <span class="panel-title">Active CellView Locks</span>
+        <span class="panel-title">Active cellview locks</span>
         <span class="brand-sub" id="locksMeta">click any target to copy path</span>
       </div>
       <div class="table-wrap">
@@ -493,14 +491,14 @@
 
     <section id="sec-catalog" class="panel">
       <div class="panel-head">
-        <span class="panel-title">IP Releases &amp; Lifecycle Gates</span>
-        <button class="btn btn-primary" onclick="openDrawer('publish')">+ Publish Release</button>
+        <span class="panel-title">IP releases &amp; lifecycle gates</span>
+        <button class="btn btn-primary" type="button" onclick="openDrawer('publish')">Publish release</button>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>IP</th><th>Version</th><th>State</th><th>FSM Gate</th><th>Commit</th><th>Notes</th><th>Action</th>
+              <th>IP</th><th>Version</th><th>State</th><th>FSM gate</th><th>Commit</th><th>Notes</th><th>Action</th>
             </tr>
           </thead>
           <tbody id="catalogBody"></tbody>
@@ -511,7 +509,7 @@
 
     <section id="sec-where" class="panel">
       <div class="panel-head">
-        <span class="panel-title">Dependency Graph (Where-Used)</span>
+        <span class="panel-title">Dependency graph (where-used)</span>
         <span id="blastBadge" class="tag tag-copper">0 impact links</span>
       </div>
       <div id="ipSelector" class="where-bar"></div>
